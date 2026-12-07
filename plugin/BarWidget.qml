@@ -107,10 +107,11 @@ BarWidget {
     const group = groupOf(id)
     return group === "cpu" ? "CPU" : group === "gpu" ? "GPU" : group === "memory" ? "RAM" : group === "network" ? "NET" : "DISK"
   }
-  // Nerd Font: chip, graphics card, memory module, up and down, hard disk.
+  // Nerd Font: chip, memory module, up and down, hard disk. The graphics card
+  // is drawn by PartIcon.
   function icon(id) {
     const group = groupOf(id)
-    return group === "cpu" ? "\uf4bc" : group === "gpu" ? "\u{f08ae}" : group === "memory" ? "\uefc5"
+    return group === "cpu" ? "\uf4bc" : group === "gpu" ? "" : group === "memory" ? "\uefc5"
       : group === "network" ? "\u{f04e2}" : "\u{f02ca}"
   }
   function value(id) {
@@ -232,14 +233,35 @@ BarWidget {
 
         // One name or icon for all of this part's readings. An upright bar
         // has room for the icon only.
-        Text {
+        Item {
+          id: heading
+          readonly property string first: part.modelData.items[0].id
+          readonly property color ink: part.alarmed ? root.urgent : root.colored ? root.tint(first) : root.plain
           visible: !root.vertical || root.icons
-          textFormat: Text.PlainText
-          text: root.icons ? root.icon(part.modelData.items[0].id) : root.label(part.modelData.items[0].id)
-          color: part.alarmed ? root.urgent : root.colored ? root.tint(part.modelData.items[0].id) : root.plain
           opacity: part.alarmed || root.colored ? 1 : 0.55
-          font.family: root.bar ? root.bar.fontFamily : Style.font.family
-          font.pixelSize: root.icons ? Math.round(Style.font.body * 1.3) : Math.round(Style.font.body * 0.8)
+          implicitWidth: root.icons ? symbol.implicitWidth : word.implicitWidth
+          implicitHeight: root.icons ? symbol.implicitHeight : word.implicitHeight
+
+          Text {
+            id: word
+            anchors.centerIn: parent
+            visible: !root.icons
+            textFormat: Text.PlainText
+            text: root.label(heading.first)
+            color: heading.ink
+            font.family: root.bar ? root.bar.fontFamily : Style.font.family
+            font.pixelSize: Math.round(Style.font.body * 0.8)
+          }
+          PartIcon {
+            id: symbol
+            anchors.centerIn: parent
+            visible: root.icons
+            card: part.modelData.id === "gpu"
+            glyph: root.icon(heading.first)
+            color: heading.ink
+            family: root.bar ? root.bar.fontFamily : Style.font.family
+            size: Math.round(Style.font.body * 1.3)
+          }
         }
 
         Repeater {
@@ -255,8 +277,8 @@ BarWidget {
               visible: reading.modelData.graph && !root.vertical
               values: root.history[reading.modelData.id] || []
               maximum: root.ceiling(reading.modelData.id)
-              width: Style.space(34)
-              height: Style.space(14)
+              width: Style.space(36)
+              height: Style.space(16)
               slots: 20
               strokeWidth: 1.2
               color: reading.alarmed ? root.urgent : root.colored ? root.tint(reading.modelData.id) : Qt.alpha(root.plain, 0.6)

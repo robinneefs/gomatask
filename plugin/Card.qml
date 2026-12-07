@@ -140,11 +140,11 @@ Column {
         }
         Area {
           anchors.right: parent.right
-          anchors.rightMargin: 1
-          anchors.bottom: parent.bottom
-          anchors.bottomMargin: 1
+          anchors.rightMargin: Style.space(8)
+          anchors.verticalCenter: parent.verticalCenter
           width: parent.width * 0.54
-          height: parent.height - Style.space(12)
+          height: parent.height - Style.space(16)
+          guides: 2
           values: root.widget.history[meter.modelData.id] || []
           color: meter.tint
         }
@@ -385,12 +385,15 @@ Column {
           Item {
             width: parent.width
             height: Style.space(26)
-            Words {
+            PartIcon {
               id: glyph
               x: Style.space(8)
               anchors.verticalCenter: parent.verticalCenter
-              text: root.widget.icon(section.members[0])
+              card: section.modelData === "gpu"
+              glyph: root.widget.icon(section.members[0])
               color: root.widget.tint(section.members[0])
+              family: Style.font.family
+              size: Style.font.body
             }
             Caption {
               anchors.left: glyph.right
