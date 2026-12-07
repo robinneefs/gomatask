@@ -1,5 +1,7 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
+import qs.Commons as Commons
 
 // One reader for every monitor's widget. It runs `gomatask watch`, and a
 // second, costlier one for the app list while a popup is open.
@@ -15,6 +17,28 @@ Item {
   property int viewers: 0
   property bool failed: false
   readonly property int samples: 30
+  property var palette: ({})
+
+  // The shell hands plugins only a few of the theme's colors, so the rest are
+  // read from the theme itself, again whenever its main ones change.
+  FileView {
+    id: colors
+    path: Quickshell.env("HOME") + "/.local/state/omarchy/current/theme/colors.toml"
+    onLoaded: {
+      const result = {}
+      for (const line of text().split("\n")) {
+        const match = line.match(/^\s*(blue|green|magenta|cyan|yellow)\s*=\s*["']?(#[0-9a-fA-F]{6})/)
+        if (match) result[match[1]] = match[2]
+      }
+      root.palette = result
+    }
+  }
+  Connections {
+    target: Commons.Color
+    function onAccentChanged() { repaint.restart() }
+    function onBackgroundChanged() { repaint.restart() }
+  }
+  Timer { id: repaint; interval: 500; onTriggered: colors.reload() }
 
   function parse(line) {
     if (line.length > 20000) return null

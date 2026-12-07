@@ -54,6 +54,13 @@ BarWidget {
     return list
   }
 
+  // The same color for each part of the machine as in the app.
+  function tint(id) {
+    const name = id === "cpu" || id === "cpuTemperature" ? "blue" : id === "gpu" || id === "gpuTemperature" || id === "vram" ? "green"
+      : id === "memory" ? "magenta" : id === "network" ? "cyan" : "yellow"
+    return (service && service.palette[name]) || (preview && preview.palette && preview.palette[name]) || Commons.Color.accent
+  }
+
   function number(value, decimals) {
     return Commons.I18n.formatNumber(Number(value) || 0, decimals || 0)
   }
@@ -156,7 +163,7 @@ BarWidget {
     id: content
     anchors.centerIn: parent
     columns: root.vertical ? 1 : root.shown.length
-    columnSpacing: Style.space(7)
+    columnSpacing: Style.space(10)
     rowSpacing: Style.space(6)
     horizontalItemAlignment: Grid.AlignHCenter
     verticalItemAlignment: Grid.AlignVCenter
@@ -175,17 +182,20 @@ BarWidget {
           visible: !root.vertical
           textFormat: Text.PlainText
           text: root.label(reading.modelData.id)
-          color: reading.tint
-          opacity: 0.55
+          color: root.alarming(reading.modelData.id) ? reading.tint : root.tint(reading.modelData.id)
           font.family: root.bar ? root.bar.fontFamily : Style.font.family
           font.pixelSize: Math.round(Style.font.body * 0.8)
         }
-        Spark {
+        Area {
           anchors.verticalCenter: parent.verticalCenter
           visible: reading.modelData.graph && !root.vertical
           values: root.history[reading.modelData.id] || []
           maximum: root.ceiling(reading.modelData.id)
-          color: reading.tint
+          width: Style.space(34)
+          height: Style.space(14)
+          slots: 20
+          strokeWidth: 1.2
+          color: root.alarming(reading.modelData.id) ? reading.tint : root.tint(reading.modelData.id)
         }
         Text {
           anchors.verticalCenter: parent.verticalCenter
@@ -223,7 +233,7 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(320))
+    contentWidth: popup.fittedContentWidth(Style.space(340))
     contentHeight: popup.fittedContentHeight(body.item ? body.item.implicitHeight : 0)
 
     Loader {
