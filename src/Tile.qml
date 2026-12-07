@@ -20,6 +20,8 @@ Rectangle {
 
     readonly property bool compact: backend.compact
     readonly property int edge: compact ? 8 : 13
+    // Too little room beside the name: the number goes under it instead.
+    readonly property bool narrow: compact && width < 168
 
     Layout.fillWidth: true
     Layout.preferredWidth: 1
@@ -30,6 +32,7 @@ Rectangle {
     border.color: current ? Qt.alpha(tint, 0.75) : Qt.alpha(theme.foreground, hover.hovered ? 0.22 : 0.07)
     opacity: current || hover.hovered ? 1 : 0.82
     activeFocusOnTab: false
+    clip: true
     Accessible.role: Accessible.PageTab
     Accessible.name: title
 
@@ -37,7 +40,7 @@ Rectangle {
     TapHandler { onTapped: tile.clicked() }
 
     Graph {
-        visible: tile.graph
+        visible: tile.graph && !tile.narrow
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 1
@@ -64,7 +67,7 @@ Rectangle {
         anchors.top: parent.top
         anchors.leftMargin: tile.edge
         anchors.topMargin: tile.compact ? 5 : 11
-        width: (tile.compact && tile.graph ? parent.width * 0.58 : parent.width) - tile.edge - 4
+        width: (tile.compact && tile.graph && !tile.narrow ? parent.width * 0.58 : parent.width) - tile.edge - 4
         spacing: 0
 
         RowLayout {
@@ -79,21 +82,22 @@ Rectangle {
                 opacity: tile.current ? 1 : 0.65
                 elide: Text.ElideRight
             }
-            Label { visible: tile.compact; text: tile.value; font.pixelSize: 14; font.weight: Font.DemiBold }
-            Label { visible: tile.compact; text: tile.unit; font.pixelSize: 10; opacity: 0.55 }
+            Label { visible: tile.compact && !tile.narrow; text: tile.value; font.pixelSize: 14; font.weight: Font.DemiBold }
+            Label { visible: tile.compact && !tile.narrow; text: tile.unit; font.pixelSize: 10; opacity: 0.55 }
             Item { visible: tile.compact; Layout.fillWidth: true }
         }
         RowLayout {
-            visible: !tile.compact
-            Layout.topMargin: 4
+            visible: !tile.compact || tile.narrow
+            Layout.topMargin: tile.narrow ? 2 : 4
             spacing: 3
-            Label { text: tile.value; font.pixelSize: 28; font.weight: Font.DemiBold }
+            Label { text: tile.value; font.pixelSize: tile.narrow ? 15 : 28; font.weight: Font.DemiBold }
             Label { text: tile.unit; font.pixelSize: 13; opacity: 0.55; Layout.alignment: Qt.AlignBaseline }
             Item { Layout.fillWidth: true }
         }
         Label {
             Layout.fillWidth: true
             Layout.topMargin: tile.compact ? 3 : 0
+            visible: !tile.narrow
             textFormat: Text.PlainText
             text: tile.detail
             font.pixelSize: tile.compact ? 10 : 11

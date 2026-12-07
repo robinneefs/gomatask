@@ -440,6 +440,37 @@ private slots:
         QCOMPARE(use.memory, qint64(10240));
     }
 
+    void asksForAPasswordForOtherUsersProcesses() {
+        // As root there is nobody whose processes are off limits, and this
+        // test must never signal anything for real.
+        if (getuid() == 0)
+            QSKIP("needs an ordinary user");
+        int other = 0;
+        for (const QString &entry : QDir("/proc").entryList(QDir::Dirs)) {
+            const int pid = entry.toInt();
+            if (pid > 2 && QFileInfo("/proc/" + entry).ownerId() == 0) {
+                other = pid;
+                break;
+            }
+        }
+        if (!other)
+            QSKIP("no process of another user to see");
+        QTemporaryDir dir;
+        const QString fake = dir.filePath("pkexec");
+        QVERIFY(write(fake, "#!/bin/sh\necho \"$@\" > '" + dir.path().toUtf8() + "/asked'\n"));
+        QFile::setPermissions(fake, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        Backend::Options options = offline();
+        options.pkexec = fake;
+        Backend backend(options);
+        // CONT changes nothing even if it did arrive.
+        backend.send({{"name", "other"}, {"processes", QVariantList{QVariantMap{
+                         {"pid", other}, {"started", QString::number(Sampler::startTime(other))}}}}}, "resume");
+        QTRY_VERIFY(QFile::exists(dir.filePath("asked")) && lines(dir.filePath("asked")) == 1);
+        QFile asked(dir.filePath("asked"));
+        QVERIFY(asked.open(QIODevice::ReadOnly));
+        QCOMPARE(asked.readAll().trimmed(), "/usr/bin/kill -s CONT -- " + QByteArray::number(other));
+    }
+
     void warnsOnlyWhenSomethingLasts() {
         warnings::Limits limits;
         limits.minutes = 1;
