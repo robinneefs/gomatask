@@ -9,7 +9,7 @@
 - [ ] Check a slower machine or laptop, and a session of several hours.
 - [ ] Try the two password prompts for real: raising a priority, and **Look with my password** for a system port such as 53.
 - [ ] Updates: `omarchy plugin update` leaves the running shell on the old widget until `omarchy restart shell`. Say so in the GomaBar README, or find a way to reload it.
-- [ ] Enable the GomaTask plugin through `omarchy plugin add` on a clean setup.
+- [x] Install and remove GomaTask through `omarchy plugin add` (2026-12-08: built in 10 s, removal clean). Not tried: a machine missing the build tools.
 - [ ] Try AMD or Intel graphics and a laptop battery on real hardware.
 - [ ] Screenshots and `preview.png` for both listings.
 - [ ] Make `gomatask` and `gomabar` public, then submit both to the marketplace.

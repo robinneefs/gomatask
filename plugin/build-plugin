@@ -36,6 +36,7 @@ case $mode in
     [[ $name != gomatask || ! -x $prefix/bin/$name ]] || "$prefix/bin/$name" shortcut off || true
     [[ -f $state/files ]] && xargs -d '\n' rm -f -- < "$state/files"
     rm -rf -- "$state" "$build"
+    [[ ! -d $prefix/share/licenses/$name ]] || rmdir --ignore-fail-on-non-empty "$prefix/share/licenses/$name"
     echo "Removed $name. Its settings and history were kept."
     exit ;;
 esac
