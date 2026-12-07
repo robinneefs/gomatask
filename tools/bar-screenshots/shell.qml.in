@@ -1,0 +1,74 @@
+import QtQuick
+import Quickshell
+import qs.Commons
+import qs.Commons as Commons
+
+ShellRoot {
+  id: root
+  readonly property var plan: @PLAN@
+  property int at: 0
+  property bool built: false
+  property var widget
+  property var card
+  Commons.Translations { id: words; directory: "file://@PLUGIN@/i18n" }
+
+  FloatingWindow {
+    implicitWidth: 760
+    implicitHeight: 900
+    color: root.plan.background
+
+    Item { id: parked; visible: false; width: 700; height: 26 }
+    Rectangle {
+      id: strip
+      visible: "@KIND@" !== "cards"
+      width: root.widget ? root.widget.implicitWidth + 24 : 10
+      height: 34
+      radius: 8
+      color: root.plan.background
+      Item { id: stripHost; x: 12; y: 4; width: parent.width - 24; height: 26 }
+    }
+    Rectangle {
+      id: pane
+      visible: "@KIND@" === "cards"
+      width: 356
+      height: root.card ? root.card.implicitHeight + 32 : 100
+      radius: 10
+      color: root.plan.background
+      border.color: root.plan.accent
+      border.width: 2
+      Item { id: paneHost; x: 16; y: 16; width: 324; height: parent.height - 32 }
+    }
+  }
+
+  Timer {
+    interval: 800
+    repeat: true
+    running: true
+    onTriggered: {
+      if (root.at >= root.plan.scenes.length) { console.warn("DONE"); Qt.quit(); return }
+      const scene = root.plan.scenes[root.at]
+      const target = "@KIND@" === "cards" ? pane : strip
+      if (!root.built) {
+        if (root.card) { root.card.destroy(); root.card = null }
+        if (root.widget) { root.widget.destroy(); root.widget = null }
+        const component = Qt.createComponent("file://@PLUGIN@/BarWidget.qml")
+        if (component.status !== Component.Ready) { console.warn("ERR " + component.errorString()); Qt.quit(); return }
+        root.widget = component.createObject("@KIND@" === "cards" ? parked : stripHost,
+          { settings: scene.settings, preview: scene.preview })
+        if ("@KIND@" === "cards") {
+          if (scene.section) { root.widget.customizing = true; root.widget.section = scene.section }
+          const card = Qt.createComponent("file://@PLUGIN@/Card.qml")
+          root.card = card.createObject(paneHost, { widget: root.widget, strings: words, width: 324 })
+          if (!root.card) { console.warn("ERR " + card.errorString()); Qt.quit(); return }
+        }
+        root.built = true
+      } else {
+        const name = scene.name
+        target.grabToImage(result => result.saveToFile("@OUT@/" + name + ".png"),
+          Qt.size(target.width * 3, target.height * 3))
+        root.built = false
+        root.at++
+      }
+    }
+  }
+}

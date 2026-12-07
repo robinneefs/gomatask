@@ -11,5 +11,6 @@
 - [x] Updates: the shell keeps running the widget it already loaded (a plugin reload doesn't help), so GomaBar offers **Restart bar** once updated.
 - [x] Install and remove GomaTask through `omarchy plugin add` (2026-12-08: built in 10 s, removal clean). Not tried: a machine missing the build tools.
 - [ ] Try AMD or Intel graphics and a laptop battery on real hardware.
-- [ ] Screenshots and `preview.png` for both listings.
+- [x] GomaBar: `preview.png`, screenshots and README (redraw with `tools/bar-screenshots/make.sh`).
+- [ ] GomaTask: screenshots, `preview.png` and README.
 - [ ] Make `gomatask` and `gomabar` public, then submit both to the marketplace.
