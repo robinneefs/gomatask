@@ -32,6 +32,12 @@ omarchy plugin remove ggenie.gomatask
 
 The cards along the top are tabs. **Processes** is the list; **CPU**, **Memory**, **GPU**, **Disk** and **Network** each show that part in detail: every CPU thread, where memory is, the graphics card, each drive and each network link. `Ctrl+1` to `Ctrl+6` or `Ctrl+PgUp`/`PgDn` switch between them, and `Esc` returns to the processes.
 
+## Tools
+
+- **Priority:** set an app to Low, Normal or High in the details pane or its right-click menu. Lowering is free; raising it again asks for your password.
+- **What is using it?** (`Ctrl+L`, the plug): type a port such as `3000`, or a file, folder or drive, to see which programs hold it. Your own show at once; the system's need your password.
+- **Run a command** (`Ctrl+R`, the prompt): starts a program, optionally in a terminal.
+
 ## History, startup apps and services
 
 - **History** charts the last hour, six hours, day or week, and names the apps that were busiest at any moment. It is recorded by GomaBar, one line a minute, in `~/.local/state/gomatask`, and can be switched off or cleared in Settings.
@@ -54,6 +60,8 @@ The cards along the top are tabs. **Processes** is the list; **CPU**, **Memory**
 | `1` – `5` | Sort by CPU, memory, GPU, disk or name |
 | `Ctrl+1` – `Ctrl+6` | Switch tabs |
 | `Esc` | Back to processes, or clear the filter |
+| `Ctrl+L` | What is using a port or file |
+| `Ctrl+R` | Run a command |
 | `Ctrl+,` | Settings |
 | `?` | Show the shortcuts |
 | `Q` | Quit |

@@ -112,6 +112,16 @@ public:
     Q_INVOKABLE QVariantMap target(int pid = 0) const;
     // action: "end", "kill", "suspend" or "resume".
     Q_INVOKABLE void send(const QVariantMap &target, const QString &action);
+    // level: "high", "normal" or "low", for every thread of the target. What
+    // an ordinary user may not do is asked of the administrator.
+    Q_INVOKABLE void setPriority(const QVariantMap &target, const QString &level);
+    // Starts a command apart from this app. Returns why it couldn't, or "".
+    Q_INVOKABLE QString run(const QString &command, bool terminal);
+    // What holds a port or a path: {results: [{pid, key, name, icon, what}],
+    // message, more}. "more" when the administrator may see further.
+    Q_INVOKABLE QVariantMap find(const QString &text) const;
+    // The same with administrator rights; answers with found().
+    Q_INVOKABLE void findAsAdministrator(const QString &text);
 
     // The sample the list is built from; tests hand in their own.
     void apply(const Snapshot &snapshot);
@@ -130,6 +140,7 @@ signals:
     void hogsChanged();
     void limitsChanged();
     void revealed(); // an app asked for by reveal() is now selected
+    void found(const QVariantMap &result);
 
 private:
     void rebuild();
@@ -138,6 +149,8 @@ private:
     void readOtherGpu(double seconds);
     void setError(const QString &error);
     void sendAsAdministrator(const QStringList &pids, const char *signal, const QString &name);
+    void runAsAdministrator(const QStringList &command, const QString &name);
+    QVariantList describe(const QHash<int, QStringList> &holders) const;
     void setLimits(const warnings::Limits &limits);
     void watchForHogs();
     void readHardware();

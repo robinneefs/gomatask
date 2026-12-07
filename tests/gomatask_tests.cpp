@@ -1,6 +1,7 @@
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
+#include <QTcpServer>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocalServer>
@@ -21,6 +22,9 @@
 #include "theme.h"
 #include "games.h"
 #include "gpu.h"
+#include <sys/resource.h>
+
+#include "finder.h"
 #include "translator.h"
 #include "units.h"
 #include "warnings.h"
@@ -218,6 +222,71 @@ class GomaTaskTests : public QObject {
 
 private slots:
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+
+    void findsWhoHoldsAPortOrAFile() {
+        QCOMPARE(finder::parse(":3000").port, 3000);
+        QCOMPARE(finder::parse("70000").port, 0);
+        QVERIFY(!finder::parse("no/such/thing").valid());
+
+        QTemporaryDir dir;
+        const QString path = dir.filePath("held [1]*.txt");
+        QVERIFY(write(path, "x"));
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QProcess child;
+        child.start("sh", {"-c", "exec 3<\"$1\"; exec sleep 30", "sh", path});
+        QVERIFY(child.waitForStarted());
+        const int pid = child.processId();
+
+        // The child holds the file; the search never lists this test itself.
+        QTRY_VERIFY(finder::holders(finder::parse(path)).contains(pid));
+        QVERIFY(finder::holders(finder::parse(dir.path())).contains(pid));
+        QVERIFY(finder::sockets(server.serverPort()).values().join(' ').contains("listening"));
+
+        // The administrator's search matches the same, odd names included.
+        QProcess find;
+        find.start("find", finder::findArguments(finder::parse(path)));
+        QVERIFY(find.waitForFinished(10000));
+        QVERIFY(finder::parseFound(find.readAllStandardOutput(), finder::parse(path)).contains(pid));
+        child.kill();
+        child.waitForFinished();
+    }
+
+    void lowersPriorityAndRunsCommands() {
+        QProcess child;
+        child.start("sleep", {"30"});
+        QVERIFY(child.waitForStarted());
+        const int pid = child.processId();
+        Backend backend(offline());
+        const QVariantMap target{{"name", "sleep"}, {"processes", QVariantList{QVariantMap{
+            {"pid", pid}, {"started", QString::number(Sampler::startTime(pid))}}}}};
+        backend.setPriority(target, "low");
+        QCOMPARE(::getpriority(PRIO_PROCESS, pid), 10);
+        QVERIFY(backend.error().isEmpty());
+        // Raising it again is the administrator's to allow.
+        QTemporaryDir dir;
+        const QString asked = dir.filePath("asked"), fake = dir.filePath("pkexec");
+        QVERIFY(write(fake, "#!/bin/sh\nprintf '%s ' \"$@\" > '" + asked.toUtf8() + "'\n"));
+        QVERIFY(QFile::setPermissions(fake, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        Backend::Options options = offline();
+        options.pkexec = fake;
+        Backend privileged(options);
+        privileged.setPriority(target, "normal");
+        if (::getpriority(PRIO_PROCESS, pid) != 0) { // some systems allow it
+            QTRY_VERIFY(QFileInfo(asked).size() > 0);
+            QFile file(asked);
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            QCOMPARE(file.readAll().trimmed(), QByteArray("/usr/bin/renice -n 0 -p ") + QByteArray::number(pid));
+        }
+        child.kill();
+        child.waitForFinished();
+
+        QVERIFY(!backend.run("", false).isEmpty());
+        QVERIFY(backend.run("no-such-program-here", false).contains("no-such-program-here"));
+        const QString made = dir.filePath("made by run");
+        QCOMPARE(backend.run("touch '" + made + "'", false), QString());
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(made), 10000);
+    }
 
     void groupsHelpersButNotTerminalCommands() {
         auto proc = [](int pid, int ppid, const QString &name, const QString &exe) {

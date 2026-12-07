@@ -1,6 +1,7 @@
 #include "backend.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -14,8 +15,10 @@
 #include <cerrno>
 #include <csignal>
 #include <pwd.h>
+#include <sys/resource.h>
 #include <unistd.h>
 
+#include "finder.h"
 #include "games.h"
 #include "gpu.h"
 #include "grouping.h"
@@ -36,6 +39,12 @@ bool critical(const QString &name) {
     static const QStringList names{"Hyprland", "systemd", "quickshell", "uwsm", "dbus-broker", "dbus-broker-launch",
                                    "dbus-daemon", "Xwayland", "pipewire", "wireplumber", "sddm", "login"};
     return names.contains(name);
+}
+
+QString priority(int pid) {
+    errno = 0;
+    const int nice = ::getpriority(PRIO_PROCESS, pid);
+    return errno != 0 || nice == 0 ? "normal" : nice < 0 ? "high" : "low";
 }
 
 QString userName(uint uid) {
@@ -389,7 +398,8 @@ QVariantMap Backend::selected() const {
             {"running", std::max(0.0, m_snapshot.totals.uptime - row->started / ticks)},
             {"memory", double(row->memory)}, {"vram", double(row->vram)}, {"suspended", row->suspended},
             {"own", row->uid == getuid()}, {"self", row->pid == QCoreApplication::applicationPid()},
-            {"history", m_cpuHistory.value(row->id)}, {"children", children}, {"location", row->location}};
+            {"history", m_cpuHistory.value(row->id)}, {"children", children}, {"location", row->location},
+            {"priority", priority(row->pid)}};
 }
 
 QVariantMap Backend::target(int pid) const {
@@ -735,6 +745,126 @@ double Backend::memoryOf(const QString &program) const {
         if (row.process == program)
             total += row.memory;
     return total;
+}
+
+void Backend::runAsAdministrator(const QStringList &command, const QString &name) {
+    auto *process = new QProcess(this);
+    connect(process, &QProcess::finished, this, [this, process, name](int code) {
+        if (code != 0 && code != 126)
+            setError(tr("Couldn't change %1.").arg(name));
+        process->deleteLater();
+        if (m_options.interval > 0)
+            refresh();
+    });
+    process->start(m_options.pkexec, command);
+}
+
+// Linux keeps a priority for each thread, so every one is set. Lowering is
+// free; raising it again is the administrator's to allow.
+void Backend::setPriority(const QVariantMap &target, const QString &level) {
+    const int nice = level == "high" ? -5 : level == "low" ? 10 : level == "normal" ? 0 : -100;
+    if (nice == -100)
+        return;
+    QStringList refused;
+    for (const QVariant &entry : target.value("processes").toList()) {
+        const QVariantMap process = entry.toMap();
+        const int pid = process.value("pid").toInt();
+        if (pid <= 1 || Sampler::startTime(pid) != process.value("started").toString().toULongLong())
+            continue;
+        for (const QString &thread : QDir("/proc/" + QString::number(pid) + "/task").entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            if (::setpriority(PRIO_PROCESS, thread.toUInt(), nice) != 0 && (errno == EPERM || errno == EACCES))
+                refused << thread;
+        }
+    }
+    const QString name = target.value("name").toString();
+    setError(!refused.isEmpty() && m_options.pkexec.isEmpty() ? tr("Couldn't change %1.").arg(name) : QString());
+    if (!refused.isEmpty() && !m_options.pkexec.isEmpty())
+        runAsAdministrator(QStringList{"/usr/bin/renice", "-n", QString::number(nice), "-p"} + refused, name);
+    emit selectedChanged();
+    if (m_options.interval > 0)
+        QTimer::singleShot(400, this, &Backend::refresh);
+}
+
+QString Backend::run(const QString &command, bool terminal) {
+    const QString line = command.trimmed();
+    if (line.isEmpty())
+        return tr("Type a command first.");
+    // Catches a misspelt name, which would otherwise fail without a word.
+    const QString first = line.section(' ', 0, 0);
+    QProcess check;
+    check.start("sh", {"-c", "command -v -- \"$1\" >/dev/null", "sh", first});
+    if (!first.contains('=') && !first.startsWith('(') && check.waitForFinished(2000) && check.exitCode() != 0)
+        return tr("There is no program called %1.").arg(first);
+
+    QStringList arguments = terminal
+        ? QStringList{"xdg-terminal-exec", "sh", "-c", "eval \"$1\"; exec \"${SHELL:-sh}\"", "sh", line}
+        : QStringList{"sh", "-c", line};
+    // Its own scope, where uwsm is there, so it outlives this app.
+    if (!QStandardPaths::findExecutable("uwsm-app").isEmpty())
+        arguments = QStringList{"uwsm-app", "--"} + arguments;
+    const QString program = arguments.takeFirst();
+    return QProcess::startDetached(program, arguments, QDir::homePath()) ? QString() : tr("It could not be started.");
+}
+
+QVariantList Backend::describe(const QHash<int, QStringList> &holders) const {
+    QHash<int, const Row *> rows;
+    for (const Row &row : m_all)
+        for (int i : m_members.value(row.id))
+            rows.insert(m_snapshot.processes[i].pid, &row);
+    QList<int> pids = holders.keys();
+    std::sort(pids.begin(), pids.end());
+    QVariantList results;
+    for (int pid : std::as_const(pids)) {
+        const Row *row = rows.value(pid);
+        QString name = row ? row->name : QString();
+        for (const Proc &p : m_snapshot.processes)
+            if (name.isEmpty() && p.pid == pid)
+                name = p.name;
+        const QStringList &what = holders[pid];
+        results << QVariantMap{{"pid", pid}, {"key", row ? row->id : QString()}, {"name", name},
+                               {"icon", row ? row->icon : QString()},
+                               {"what", what.size() > 1 ? what.first() + "  " + tr("+%1 more").arg(what.size() - 1) : what.value(0)}};
+    }
+    return results;
+}
+
+QVariantMap Backend::find(const QString &text) const {
+    const finder::Query query = finder::parse(text);
+    if (!query.valid())
+        return {{"results", QVariantList()}, {"message", tr("That is neither a port nor a file that exists.")}, {"more", false}};
+    const QVariantList results = describe(finder::holders(query, m_options.proc));
+    // Other users' processes can't be looked into without a password.
+    const bool unclaimed = query.port ? !finder::sockets(query.port, m_options.proc).isEmpty() : true;
+    const bool more = !m_options.pkexec.isEmpty() && unclaimed && (query.port ? results.isEmpty() : true);
+    QString message;
+    if (results.isEmpty())
+        message = query.port && unclaimed ? tr("In use, but not by any of your programs.")
+                : query.port ? tr("Nothing is using port %1.").arg(query.port)
+                             : tr("None of your programs are using it.");
+    return {{"results", results}, {"message", message}, {"more", more}};
+}
+
+void Backend::findAsAdministrator(const QString &text) {
+    const finder::Query query = finder::parse(text);
+    const QStringList arguments = finder::findArguments(query, m_options.proc);
+    if (arguments.isEmpty() || m_options.pkexec.isEmpty()) {
+        emit found(find(text));
+        return;
+    }
+    auto *process = new QProcess(this);
+    connect(process, &QProcess::finished, this, [this, process, query, text](int code) {
+        process->deleteLater();
+        // 126 is a dismissed password prompt. find also exits with 1 when a
+        // process ends while it looks, so what it did print still counts.
+        if (code == 126 || code == 127) {
+            emit found(find(text));
+            return;
+        }
+        const QVariantList results = describe(finder::parseFound(process->readAllStandardOutput(), query, m_options.proc));
+        emit found({{"results", results}, {"message", results.isEmpty() ? tr("Nothing is using it.") : QString()},
+                    {"more", false}});
+    });
+    process->start(m_options.pkexec, QStringList{"/usr/bin/find"} + arguments);
 }
 
 void Backend::openLocation(const QString &path) {

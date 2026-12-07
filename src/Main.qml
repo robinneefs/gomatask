@@ -53,6 +53,7 @@ ApplicationWindow {
     readonly property bool wide: width >= 1000
     readonly property bool typing: search.activeFocus
     readonly property bool asking: confirm.visible || settings.visible || rowMenu.visible || question.visible
+        || runner.visible || lookup.visible
     readonly property var stats: backend.stats
     readonly property var history: backend.history
 
@@ -164,6 +165,8 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+PgUp"; enabled: !win.asking; onActivated: win.step(-1) }
     Shortcut { sequence: "Menu"; enabled: !win.asking && win.listing; onActivated: win.openMenu(null) }
     Shortcut { sequence: "Shift+F10"; enabled: !win.asking && win.listing; onActivated: win.openMenu(null) }
+    Shortcut { sequence: "Ctrl+R"; enabled: !win.asking; onActivated: runner.open() }
+    Shortcut { sequence: "Ctrl+L"; enabled: !win.asking; onActivated: lookup.open() }
     Shortcut { sequence: "Ctrl+,"; enabled: !win.asking; onActivated: settings.open() }
 
     component Heading: Label {
@@ -443,6 +446,24 @@ ApplicationWindow {
                     keys: "Space"
                     checked: backend.paused
                     onClicked: backend.paused = !backend.paused
+                }
+                ActionButton {
+                    objectName: "findButton"
+                    implicitWidth: win.controlHeight
+                    implicitHeight: win.controlHeight
+                    text: "\uf1e6"
+                    tip: qsTr("What is using a port or file?") + "  Ctrl L"
+                    centered: true
+                    onClicked: lookup.open()
+                }
+                ActionButton {
+                    objectName: "runButton"
+                    implicitWidth: win.controlHeight
+                    implicitHeight: win.controlHeight
+                    text: "\uf120"
+                    tip: qsTr("Run a command") + "  Ctrl R"
+                    centered: true
+                    onClicked: runner.open()
                 }
                 ActionButton {
                     objectName: "settingsButton"
@@ -897,6 +918,23 @@ ApplicationWindow {
         onClosed: list.forceActiveFocus()
     }
 
+    RunDialog {
+        id: runner
+        objectName: "runner"
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(440, win.width - 40)
+        onClosed: list.forceActiveFocus()
+    }
+
+    FindDialog {
+        id: lookup
+        objectName: "lookup"
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(520, win.width - 40)
+        onShowApp: key => { win.view = ""; backend.reveal(key); list.reveal() }
+        onClosed: list.forceActiveFocus()
+    }
+
     SettingsDialog {
         id: settings
         objectName: "settings"
@@ -939,6 +977,8 @@ ApplicationWindow {
                     { keys: "1 – 5", action: qsTr("Sort by CPU, memory, GPU, disk or name") },
                     { keys: "Ctrl 0–9", action: qsTr("Switch tabs") },
                     { keys: "Esc", action: qsTr("Back to processes, or clear the filter") },
+                    { keys: "Ctrl R", action: qsTr("Run a command") },
+                    { keys: "Ctrl L", action: qsTr("What is using a port or file?") },
                     { keys: "Ctrl ,", action: qsTr("Settings") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "Q", action: qsTr("Quit") }

@@ -113,6 +113,26 @@ Menu {
     }
     Divider {}
     Entry {
+        objectName: "menuLowPriority"
+        enabled: root.actionable
+        text: qsTr("Low priority")
+        keys: root.info.priority === "low" ? "✓" : ""
+        onTriggered: backend.setPriority(root.target, "low")
+    }
+    Entry {
+        enabled: root.actionable
+        text: qsTr("Normal priority")
+        keys: root.info.priority === "normal" ? "✓" : ""
+        onTriggered: backend.setPriority(root.target, "normal")
+    }
+    Entry {
+        enabled: root.actionable
+        text: qsTr("High priority")
+        keys: root.info.priority === "high" ? "✓" : ""
+        onTriggered: backend.setPriority(root.target, "high")
+    }
+    Divider {}
+    Entry {
         enabled: (root.info.location || "") !== ""
         text: qsTr("Open file location")
         onTriggered: backend.openLocation(root.info.location)

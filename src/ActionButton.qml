@@ -12,6 +12,7 @@ Rectangle {
     property bool checked: false
     property bool centered: false // for a button that is only a symbol
     property bool small: false
+    property string tip // names a button that is only a symbol
     signal clicked()
 
     readonly property color red: theme.colors.red || "#f38ba8"
@@ -61,6 +62,9 @@ Rectangle {
             font.pixelSize: 11
         }
     }
+    ToolTip.visible: tip !== "" && area.containsMouse
+    ToolTip.delay: 400
+    ToolTip.text: tip
     MouseArea {
         id: area
         anchors.fill: parent

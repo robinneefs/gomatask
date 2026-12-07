@@ -177,6 +177,27 @@ Rectangle {
             font.pixelSize: pane.small
             wrapMode: Text.Wrap
         }
+        RowLayout {
+            spacing: 4
+            Label { Layout.fillWidth: true; text: qsTr("Priority"); font.pixelSize: pane.small; opacity: 0.55 }
+            Repeater {
+                model: [
+                    { level: "low", label: qsTr("Low") },
+                    { level: "normal", label: qsTr("Normal") },
+                    { level: "high", label: qsTr("High") }
+                ]
+                ActionButton {
+                    required property var modelData
+                    objectName: "priority-" + modelData.level
+                    implicitHeight: pane.compact ? 22 : 28
+                    small: pane.compact
+                    enabled: pane.actionable
+                    text: modelData.label
+                    checked: pane.has && pane.info.priority === modelData.level
+                    onClicked: if (!checked) backend.setPriority(backend.target(0), modelData.level)
+                }
+            }
+        }
         ActionButton {
             Layout.fillWidth: true
             implicitHeight: pane.compact ? 26 : 34
