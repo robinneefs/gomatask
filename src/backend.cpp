@@ -5,6 +5,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSettings>
+#include <QStandardPaths>
 #include <QStorageInfo>
 
 #include <algorithm>
@@ -43,6 +45,8 @@ QString userName(uint uid) {
 Backend::Backend(const Options &options, QObject *parent)
     : QObject(parent), m_options(options), m_sampler(options.proc, options.sys) {
     m_pool.setMaxThreadCount(1);
+    if (!m_options.settings.isEmpty())
+        m_compact = QSettings(m_options.settings, QSettings::IniFormat).value("compact").toBool();
 
     connect(&m_gpuQuery, &QProcess::finished, this, [this] {
         const QByteArray line = m_gpuQuery.readAllStandardOutput().split('\n').value(0);
@@ -183,6 +187,7 @@ void Backend::rebuild() {
         row.id = QString::number(root.pid) + ':' + QString::number(root.started);
         row.pid = root.pid;
         row.uid = root.uid;
+        row.user = userName(root.uid);
         row.command = root.command;
         row.started = root.started;
         row.count = g.members.size();
@@ -248,6 +253,14 @@ void Backend::show() {
             return a.gpu != b.gpu ? a.gpu < b.gpu : a.vram < b.vram;
         if (m_sortKey == "disk")
             return a.disk < b.disk;
+        if (m_sortKey == "pid")
+            return a.pid < b.pid;
+        if (m_sortKey == "user")
+            return a.user.compare(b.user, Qt::CaseInsensitive) < 0;
+        if (m_sortKey == "threads")
+            return a.threads < b.threads;
+        if (m_sortKey == "vram")
+            return a.vram < b.vram;
         // Idle apps all read 0%, so memory orders them.
         return qRound(a.cpu * 10) != qRound(b.cpu * 10) ? a.cpu < b.cpu : a.memory < b.memory;
     };
@@ -405,7 +418,7 @@ void Backend::sortBy(const QString &key) {
         m_descending = !m_descending;
     } else {
         m_sortKey = key;
-        m_descending = key != "name";
+        m_descending = key != "name" && key != "user" && key != "pid";
     }
     // Asking for an order overrides holding the old one.
     const bool hold = m_holdOrder;
@@ -433,6 +446,19 @@ void Backend::setHoldOrder(bool hold) {
     if (!hold)
         show();
     emit holdOrderChanged();
+}
+
+QString Backend::defaultSettings() {
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/gomatask/settings.ini";
+}
+
+void Backend::setCompact(bool compact) {
+    if (compact == m_compact)
+        return;
+    m_compact = compact;
+    if (!m_options.settings.isEmpty())
+        QSettings(m_options.settings, QSettings::IniFormat).setValue("compact", compact);
+    emit compactChanged();
 }
 
 void Backend::setError(const QString &error) {

@@ -11,6 +11,7 @@ struct Row {
     QString command;
     int pid = 0;
     uint uid = 0;
+    QString user;
     double cpu = 0;
     qint64 memory = 0;
     double gpu = 0;
@@ -29,7 +30,7 @@ class ProcessModel : public QAbstractListModel {
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 
 public:
-    enum Roles { Id = Qt::UserRole + 1, Name, Icon, Cpu, Memory, Gpu, Disk, Count, Suspended };
+    enum Roles { Id = Qt::UserRole + 1, Name, Icon, Cpu, Memory, Gpu, Disk, Count, Suspended, Pid, User, Threads, Vram };
 
     using QAbstractListModel::QAbstractListModel;
 

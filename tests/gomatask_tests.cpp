@@ -172,6 +172,7 @@ Backend::Options offline() {
     options.nvidiaSmi.clear();
     options.hyprctl.clear();
     options.interval = 0;
+    options.settings.clear();
     return options;
 }
 
@@ -270,6 +271,15 @@ private slots:
         const QJsonObject object = QJsonDocument::fromJson(line).object();
         QCOMPARE(object["apps"].toArray().size(), 2);
         QCOMPARE(object["apps"].toArray().first()["name"].toString(), QString("alpha-gt"));
+    }
+
+    void remembersTheCompactLayout() {
+        QTemporaryDir dir;
+        Backend::Options options = offline();
+        options.settings = dir.filePath("settings.ini");
+        QVERIFY(!Backend(options).compact());
+        Backend(options).setCompact(true);
+        QVERIFY(Backend(options).compact());
     }
 
     void filtersSortsAndHoldsTheOrder() {
@@ -542,6 +552,16 @@ private slots:
         QCOMPARE(backend.processes()->count(), 1);
         QTest::keyClick(window, Qt::Key_Escape);
         QCOMPARE(backend.processes()->count(), 2);
+
+        // Settings: Space flips the layout while it is open, and nothing else.
+        auto *settings = window->findChild<QObject *>("settings");
+        QTest::keyClick(window, Qt::Key_Comma, Qt::ControlModifier);
+        QTRY_VERIFY(settings->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Space);
+        QVERIFY(backend.compact());
+        QVERIFY(backend.paused());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!settings->property("visible").toBool());
 
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');

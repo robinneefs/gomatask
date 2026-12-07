@@ -10,6 +10,7 @@ Rectangle {
     property bool danger: false
     property bool solid: false
     property bool checked: false
+    property bool centered: false // for a button that is only a symbol
     signal clicked()
 
     readonly property color red: theme.colors.red || "#f38ba8"
@@ -30,8 +31,8 @@ Rectangle {
 
     Label {
         id: label
-        anchors.left: parent.left
-        anchors.leftMargin: 14
+        x: button.centered ? (button.width - width) / 2
+           : button.LayoutMirroring.enabled ? button.width - width - 14 : 14
         anchors.verticalCenter: parent.verticalCenter
         text: button.text
         color: button.ink
@@ -44,7 +45,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         visible: button.keys !== ""
         width: key.implicitWidth + 12
-        height: 20
+        height: Math.min(20, button.height - 8)
         radius: Math.min(4, theme.radius)
         color: "transparent"
         border.color: Qt.alpha(button.ink, 0.22)

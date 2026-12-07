@@ -13,7 +13,7 @@ ApplicationWindow {
     title: "GomaTask"
     color: theme.background
     font.family: "monospace"
-    font.pixelSize: 13
+    font.pixelSize: compact ? 11 : 13
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -22,17 +22,29 @@ ApplicationWindow {
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     readonly property color line: Qt.alpha(theme.foreground, 0.09)
+    readonly property bool compact: backend.compact
     readonly property bool wide: width >= 1000
     readonly property bool typing: search.activeFocus
-    readonly property bool asking: confirm.visible
+    readonly property bool asking: confirm.visible || settings.visible
     readonly property var stats: backend.stats
     readonly property var history: backend.history
 
-    // Column widths, shared by the heading and the rows.
-    readonly property int cpuWidth: 150
-    readonly property int memoryWidth: 90
-    readonly property int gpuWidth: 60
-    readonly property int diskWidth: width >= 860 ? 100 : 0
+    // Sizes shared by the heading and the rows. A column of width 0 is hidden;
+    // compact adds the classic ones as room allows.
+    readonly property int listWidth: width - (wide ? detailWidth : 0)
+    readonly property int detailWidth: compact ? 270 : 320
+    readonly property int rowHeight: compact ? 22 : 36
+    readonly property int controlHeight: compact ? 26 : 36
+    readonly property int gap: compact ? 8 : 12
+    readonly property int inset: compact ? 12 : 18
+    readonly property int pidWidth: compact && listWidth >= 640 ? 58 : 0
+    readonly property int userWidth: compact && listWidth >= 900 ? 66 : 0
+    readonly property int threadsWidth: compact && listWidth >= 780 ? 56 : 0
+    readonly property int cpuWidth: compact ? 92 : 150
+    readonly property int memoryWidth: compact ? 66 : 90
+    readonly property int vramWidth: compact && listWidth >= 720 ? 62 : 0
+    readonly property int gpuWidth: compact ? 40 : 60
+    readonly property int diskWidth: listWidth >= (compact ? 560 : 560) ? (compact ? 74 : 100) : 0
 
     QtObject {
         id: fmt
@@ -96,6 +108,7 @@ ApplicationWindow {
     Shortcut { sequence: "3"; enabled: !win.typing; onActivated: backend.sortBy("gpu") }
     Shortcut { sequence: "4"; enabled: !win.typing; onActivated: backend.sortBy("disk") }
     Shortcut { sequence: "5"; enabled: !win.typing; onActivated: backend.sortBy("name") }
+    Shortcut { sequence: "Ctrl+,"; enabled: !win.asking; onActivated: settings.open() }
 
     component Heading: Label {
         property string key
@@ -103,7 +116,7 @@ ApplicationWindow {
         text: title + (backend.sortKey === key ? (backend.descending ? " ↓" : " ↑") : "")
         color: backend.sortKey === key ? theme.accent : theme.foreground
         opacity: backend.sortKey === key ? 1 : 0.6
-        font.pixelSize: 11
+        font.pixelSize: win.compact ? 10 : 11
         horizontalAlignment: Text.AlignRight
         verticalAlignment: Text.AlignVCenter
         Layout.fillHeight: true
@@ -122,12 +135,12 @@ ApplicationWindow {
             // Search, which kind of thing to list, and pause.
             RowLayout {
                 Layout.fillWidth: true
-                Layout.margins: 12
-                spacing: 8
+                Layout.margins: win.compact ? 8 : 12
+                spacing: win.compact ? 6 : 8
 
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: 36
+                    implicitHeight: win.controlHeight
                     radius: Math.min(5, theme.radius)
                     color: theme.colors.darker_background || Qt.darker(theme.background, 1.3)
                     border.color: search.activeFocus ? theme.accent : win.line
@@ -173,7 +186,7 @@ ApplicationWindow {
                         ]
                         delegate: ActionButton {
                             required property var modelData
-                            implicitHeight: 36
+                            implicitHeight: win.controlHeight
                             text: modelData.label
                             checked: backend.view === modelData.key
                             onClicked: backend.view = modelData.key
@@ -181,22 +194,30 @@ ApplicationWindow {
                     }
                 }
                 ActionButton {
-                    implicitWidth: 144
-                    implicitHeight: 36
+                    implicitWidth: win.compact ? 124 : 144
+                    implicitHeight: win.controlHeight
                     text: backend.paused ? "\uf04b  " + qsTr("Paused") : "\uf04c  " + qsTr("Pause")
                     keys: "Space"
                     checked: backend.paused
                     onClicked: backend.paused = !backend.paused
+                }
+                ActionButton {
+                    objectName: "settingsButton"
+                    implicitWidth: win.controlHeight
+                    implicitHeight: win.controlHeight
+                    text: "\uf013"
+                    centered: true
+                    onClicked: settings.open()
                 }
             }
 
             // The machine at a glance.
             RowLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: 12
-                Layout.rightMargin: 12
-                Layout.bottomMargin: 12
-                spacing: 8
+                Layout.leftMargin: win.compact ? 8 : 12
+                Layout.rightMargin: win.compact ? 8 : 12
+                Layout.bottomMargin: win.compact ? 8 : 12
+                spacing: win.compact ? 6 : 8
 
                 Tile {
                     title: "CPU"
@@ -262,15 +283,19 @@ ApplicationWindow {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.leftMargin: 18
-                        Layout.rightMargin: 22
-                        Layout.preferredHeight: 32
-                        Layout.maximumHeight: 32
-                        spacing: 12
+                        Layout.leftMargin: win.inset
+                        Layout.rightMargin: win.inset + 4
+                        Layout.preferredHeight: win.compact ? 22 : 32
+                        Layout.maximumHeight: win.compact ? 22 : 32
+                        spacing: win.gap
 
                         Heading { key: "name"; title: qsTr("Name"); Layout.fillWidth: true; horizontalAlignment: Text.AlignLeft }
+                        Heading { key: "pid"; title: "PID"; Layout.preferredWidth: win.pidWidth; visible: win.pidWidth > 0 }
+                        Heading { key: "user"; title: qsTr("User"); Layout.preferredWidth: win.userWidth; visible: win.userWidth > 0 }
+                        Heading { key: "threads"; title: qsTr("Threads"); Layout.preferredWidth: win.threadsWidth; visible: win.threadsWidth > 0 }
                         Heading { key: "cpu"; title: "CPU"; Layout.preferredWidth: win.cpuWidth }
                         Heading { key: "memory"; title: qsTr("Memory"); Layout.preferredWidth: win.memoryWidth }
+                        Heading { key: "vram"; title: "VRAM"; Layout.preferredWidth: win.vramWidth; visible: win.vramWidth > 0 }
                         Heading { key: "gpu"; title: "GPU"; Layout.preferredWidth: win.gpuWidth }
                         Heading { key: "disk"; title: qsTr("Disk"); Layout.preferredWidth: win.diskWidth; visible: win.diskWidth > 0 }
                     }
@@ -285,8 +310,8 @@ ApplicationWindow {
                         focus: true
                         boundsBehavior: Flickable.StopAtBounds
                         model: backend.processes
-                        topMargin: 4
-                        bottomMargin: 4
+                        topMargin: win.compact ? 0 : 4
+                        bottomMargin: win.compact ? 0 : 4
                         // Rows glide to their new place when the order changes.
                         move: Transition { NumberAnimation { property: "y"; duration: 180; easing.type: Easing.OutCubic } }
                         moveDisplaced: move
@@ -307,24 +332,31 @@ ApplicationWindow {
                             required property double disk
                             required property int processes
                             required property bool suspended
+                            required property int index
+                            required property int pid
+                            required property string user
+                            required property int threads
+                            required property double vram
                             readonly property bool current: backend.selectedId === rowId
                             readonly property color hot: row.cpu > 50 ? (theme.colors.red || theme.accent) : theme.accent
 
                             width: ListView.view.width
-                            height: 36
+                            height: win.rowHeight
 
                             HoverHandler { id: over }
                             TapHandler { onTapped: { backend.selectedId = row.rowId; list.forceActiveFocus() } }
 
                             Rectangle {
                                 anchors.fill: parent
-                                anchors.leftMargin: 6
-                                anchors.rightMargin: 10
-                                anchors.topMargin: 1
-                                anchors.bottomMargin: 1
-                                radius: Math.min(5, theme.radius)
-                                color: row.current ? Qt.alpha(theme.accent, 0.14)
-                                     : over.hovered ? Qt.alpha(theme.foreground, 0.05) : "transparent"
+                                // Compact rows run edge to edge and are striped.
+                                anchors.leftMargin: win.compact ? 0 : 6
+                                anchors.rightMargin: win.compact ? 0 : 10
+                                anchors.topMargin: win.compact ? 0 : 1
+                                anchors.bottomMargin: win.compact ? 0 : 1
+                                radius: win.compact ? 0 : Math.min(5, theme.radius)
+                                color: row.current ? Qt.alpha(theme.accent, win.compact ? 0.22 : 0.14)
+                                     : over.hovered ? Qt.alpha(theme.foreground, 0.07)
+                                     : win.compact && row.index % 2 ? Qt.alpha(theme.foreground, 0.025) : "transparent"
                                 Rectangle {
                                     anchors.left: parent.left
                                     width: 3
@@ -336,14 +368,19 @@ ApplicationWindow {
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 18
-                                anchors.rightMargin: 22
-                                spacing: 12
+                                anchors.leftMargin: win.inset
+                                anchors.rightMargin: win.inset + 4
+                                spacing: win.gap
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 11
-                                    AppIcon { icon: row.icon; name: row.name }
+                                    spacing: win.compact ? 7 : 11
+                                    AppIcon {
+                                        implicitWidth: win.compact ? 14 : 20
+                                        implicitHeight: implicitWidth
+                                        icon: row.icon
+                                        name: row.name
+                                    }
                                     Label {
                                         // Rounded up, or a fraction of a pixel cuts the name off.
                                         Layout.maximumWidth: Math.ceil(implicitWidth) + 1
@@ -352,7 +389,7 @@ ApplicationWindow {
                                         text: row.name
                                         elide: Text.ElideRight
                                     }
-                                    Label { visible: row.processes > 1; text: row.processes; font.pixelSize: 11; opacity: 0.4 }
+                                    Label { visible: row.processes > 1; text: row.processes; font.pixelSize: win.compact ? 10 : 11; opacity: 0.4 }
                                     Label {
                                         visible: row.suspended
                                         text: qsTr("suspended")
@@ -361,13 +398,36 @@ ApplicationWindow {
                                     }
                                     Item { Layout.fillWidth: true }
                                 }
+                                Label {
+                                    Layout.preferredWidth: win.pidWidth
+                                    visible: win.pidWidth > 0
+                                    horizontalAlignment: Text.AlignRight
+                                    text: row.pid
+                                    opacity: 0.6
+                                }
+                                Label {
+                                    Layout.preferredWidth: win.userWidth
+                                    visible: win.userWidth > 0
+                                    horizontalAlignment: Text.AlignRight
+                                    textFormat: Text.PlainText
+                                    text: row.user
+                                    elide: Text.ElideRight
+                                    opacity: 0.6
+                                }
+                                Label {
+                                    Layout.preferredWidth: win.threadsWidth
+                                    visible: win.threadsWidth > 0
+                                    horizontalAlignment: Text.AlignRight
+                                    text: row.threads
+                                    opacity: 0.6
+                                }
                                 RowLayout {
                                     Layout.preferredWidth: win.cpuWidth
                                     Layout.maximumWidth: win.cpuWidth
-                                    spacing: 10
+                                    spacing: win.compact ? 6 : 10
                                     Item { Layout.fillWidth: true }
                                     Rectangle {
-                                        implicitWidth: 64
+                                        implicitWidth: win.compact ? 40 : 64
                                         implicitHeight: 4
                                         radius: 2
                                         color: Qt.alpha(theme.foreground, 0.07)
@@ -382,7 +442,7 @@ ApplicationWindow {
                                         }
                                     }
                                     Label {
-                                        Layout.preferredWidth: 52
+                                        Layout.preferredWidth: win.compact ? 40 : 52
                                         horizontalAlignment: Text.AlignRight
                                         text: fmt.percent(row.cpu)
                                         color: row.cpu > 50 ? row.hot : theme.foreground
@@ -390,6 +450,13 @@ ApplicationWindow {
                                     }
                                 }
                                 Label { Layout.preferredWidth: win.memoryWidth; horizontalAlignment: Text.AlignRight; text: fmt.bytes(row.memory) }
+                                Label {
+                                    Layout.preferredWidth: win.vramWidth
+                                    visible: win.vramWidth > 0
+                                    horizontalAlignment: Text.AlignRight
+                                    text: row.vram > 0 ? fmt.bytes(row.vram) : "·"
+                                    opacity: row.vram > 0 ? 1 : 0.25
+                                }
                                 Label {
                                     Layout.preferredWidth: win.gpuWidth
                                     horizontalAlignment: Text.AlignRight
@@ -419,7 +486,7 @@ ApplicationWindow {
                 DetailPane {
                     objectName: "detail"
                     visible: win.wide
-                    Layout.preferredWidth: 320
+                    Layout.preferredWidth: win.detailWidth
                     Layout.fillHeight: true
                     format: fmt
                     onAct: (action, pid) => win.act(action, pid)
@@ -431,14 +498,14 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.leftMargin: 18
                 Layout.rightMargin: 14
-                Layout.preferredHeight: 28
-                Layout.maximumHeight: 28
+                Layout.preferredHeight: win.compact ? 22 : 28
+                Layout.maximumHeight: win.compact ? 22 : 28
                 spacing: 18
 
                 Label {
                     Layout.fillWidth: true
                     text: qsTr("%Ln items", "", backend.processes.count) + "  ·  " + qsTr("up %1").arg(fmt.duration(win.stats.uptime))
-                    font.pixelSize: 11
+                    font.pixelSize: win.compact ? 10 : 11
                     opacity: 0.45
                     elide: Text.ElideRight
                 }
@@ -535,6 +602,14 @@ ApplicationWindow {
         onClosed: list.forceActiveFocus()
     }
 
+    SettingsDialog {
+        id: settings
+        objectName: "settings"
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(420, win.width - 40)
+        onClosed: list.forceActiveFocus()
+    }
+
     Popup {
         id: help
         objectName: "help"
@@ -565,6 +640,7 @@ ApplicationWindow {
                     { keys: "Tab", action: qsTr("All, apps or background") },
                     { keys: "1 – 5", action: qsTr("Sort by CPU, memory, GPU, disk or name") },
                     { keys: "Esc", action: qsTr("Clear the filter") },
+                    { keys: "Ctrl ,", action: qsTr("Settings") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "Q", action: qsTr("Quit") }
                 ]

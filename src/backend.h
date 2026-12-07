@@ -27,14 +27,18 @@ class Backend : public QObject {
     Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged)
     Q_PROPERTY(bool holdOrder READ holdOrder WRITE setHoldOrder NOTIFY holdOrderChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    Q_PROPERTY(bool compact READ compact WRITE setCompact NOTIFY compactChanged)
 
 public:
+    static QString defaultSettings();
+
     struct Options {
         QString proc = "/proc";
         QString sys = "/sys";
         QString nvidiaSmi = "nvidia-smi";
         QString hyprctl = "hyprctl";
         int interval = 2000; // 0: sample only when refresh() is called
+        QString settings = defaultSettings(); // empty: nothing is remembered
     };
 
     explicit Backend(QObject *parent = nullptr) : Backend(Options(), parent) {}
@@ -53,6 +57,8 @@ public:
     bool paused() const { return m_paused; }
     bool holdOrder() const { return m_holdOrder; }
     QString error() const { return m_error; }
+    bool compact() const { return m_compact; }
+    void setCompact(bool compact);
 
     void select(const QString &id);
     void setFilter(const QString &filter);
@@ -82,6 +88,7 @@ signals:
     void pausedChanged();
     void holdOrderChanged();
     void errorChanged();
+    void compactChanged();
 
 private:
     void rebuild();
@@ -122,4 +129,5 @@ private:
     bool m_paused = false;
     bool m_holdOrder = false;
     QString m_error;
+    bool m_compact = false;
 };

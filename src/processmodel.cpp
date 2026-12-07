@@ -16,13 +16,18 @@ QVariant ProcessModel::data(const QModelIndex &index, int role) const {
     case Disk: return row.disk;
     case Count: return row.count;
     case Suspended: return row.suspended;
+    case Pid: return row.pid;
+    case User: return row.user;
+    case Threads: return row.threads;
+    case Vram: return double(row.vram);
     }
     return {};
 }
 
 QHash<int, QByteArray> ProcessModel::roleNames() const {
     return {{Id, "rowId"}, {Name, "name"}, {Icon, "icon"}, {Cpu, "cpu"}, {Memory, "memory"},
-            {Gpu, "gpu"}, {Disk, "disk"}, {Count, "processes"}, {Suspended, "suspended"}};
+            {Gpu, "gpu"}, {Disk, "disk"}, {Count, "processes"}, {Suspended, "suspended"},
+            {Pid, "pid"}, {User, "user"}, {Threads, "threads"}, {Vram, "vram"}};
 }
 
 int ProcessModel::indexOf(const QString &id) const {

@@ -10,6 +10,8 @@ Rectangle {
     // action, and the pid of one process in the app, or 0 for all of it.
     signal act(string action, int pid)
 
+    readonly property bool compact: backend.compact
+    readonly property int small: compact ? 10 : 11
     readonly property bool has: info.id !== undefined
     readonly property bool actionable: has && info.own === true && info.self !== true
 
@@ -17,20 +19,20 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 18
-        spacing: 8
+        anchors.margins: pane.compact ? 10 : 18
+        spacing: pane.compact ? 4 : 8
         visible: pane.has
 
         RowLayout {
-            spacing: 12
-            AppIcon { implicitWidth: 40; implicitHeight: 40; icon: pane.info.icon || ""; name: pane.info.name || "" }
+            spacing: pane.compact ? 8 : 12
+            AppIcon { implicitWidth: pane.compact ? 26 : 40; implicitHeight: implicitWidth; icon: pane.info.icon || ""; name: pane.info.name || "" }
             ColumnLayout {
-                spacing: 2
+                spacing: pane.compact ? 0 : 2
                 Label {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: pane.info.name || ""
-                    font.pixelSize: 18
+                    font.pixelSize: pane.compact ? 13 : 18
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
@@ -38,7 +40,7 @@ Rectangle {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: pane.has ? "PID " + pane.info.pid + " · " + pane.info.user : ""
-                    font.pixelSize: 11
+                    font.pixelSize: pane.small
                     opacity: 0.55
                     elide: Text.ElideRight
                 }
@@ -48,33 +50,34 @@ Rectangle {
             Layout.fillWidth: true
             textFormat: Text.PlainText
             text: pane.info.command || ""
-            font.pixelSize: 11
+            font.pixelSize: pane.small
             opacity: 0.45
             wrapMode: Text.WrapAnywhere
             maximumLineCount: 2
             elide: Text.ElideRight
         }
         RowLayout {
-            Layout.topMargin: 6
-            Label { text: qsTr("CPU, last 2 minutes"); font.pixelSize: 11; opacity: 0.55; Layout.fillWidth: true }
+            Layout.topMargin: pane.compact ? 2 : 6
+            Label { text: qsTr("CPU, last 2 minutes"); font.pixelSize: pane.small; opacity: 0.55; Layout.fillWidth: true }
             Label {
                 text: pane.has ? pane.format.percent(pane.info.history[pane.info.history.length - 1] || 0) : ""
-                font.pixelSize: 11
+                font.pixelSize: pane.small
                 color: theme.accent
             }
         }
         Graph {
             Layout.fillWidth: true
-            Layout.preferredHeight: 60
+            Layout.preferredHeight: pane.compact ? 36 : 60
             values: pane.info.history || []
             // A quiet app still shows its shape.
             maximum: Math.max(5, Math.max(0, ...(pane.info.history || [])) * 1.2)
             color: theme.accent
         }
+        // Cards, or compact, a plain table.
         GridLayout {
-            Layout.topMargin: 6
-            columns: 2
-            rowSpacing: 6
+            Layout.topMargin: pane.compact ? 2 : 6
+            columns: pane.compact ? 1 : 2
+            rowSpacing: pane.compact ? 1 : 6
             columnSpacing: 6
             uniformCellWidths: true
 
@@ -88,11 +91,12 @@ Rectangle {
                 delegate: Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
-                    implicitHeight: 50
+                    implicitHeight: pane.compact ? 17 : 50
                     radius: Math.min(5, theme.radius)
-                    color: Qt.alpha(theme.foreground, 0.045)
+                    color: pane.compact ? "transparent" : Qt.alpha(theme.foreground, 0.045)
 
                     Column {
+                        visible: !pane.compact
                         anchors.left: parent.left
                         anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
@@ -100,14 +104,20 @@ Rectangle {
                         Label { text: modelData.key; font.pixelSize: 10; opacity: 0.55 }
                         Label { textFormat: Text.PlainText; text: modelData.value; font.pixelSize: 14 }
                     }
+                    RowLayout {
+                        visible: pane.compact
+                        anchors.fill: parent
+                        Label { Layout.fillWidth: true; text: modelData.key; opacity: 0.55 }
+                        Label { textFormat: Text.PlainText; text: modelData.value }
+                    }
                 }
             }
         }
         Label {
             text: qsTr("%Ln processes", "", pane.has ? pane.info.children.length : 0)
-            font.pixelSize: 11
+            font.pixelSize: pane.small
             opacity: 0.55
-            Layout.topMargin: 8
+            Layout.topMargin: pane.compact ? 4 : 8
         }
         ListView {
             id: members
@@ -125,7 +135,7 @@ Rectangle {
                 required property int index
                 readonly property var process: pane.info.children[index] || ({})
                 width: ListView.view.width
-                height: 24
+                height: pane.compact ? 17 : 24
 
                 HoverHandler { id: hover }
                 RowLayout {
@@ -136,10 +146,10 @@ Rectangle {
                         Layout.fillWidth: true
                         textFormat: Text.PlainText
                         text: (child.process.name || "") + "  " + (child.process.pid || "")
-                        font.pixelSize: 12
+                        font.pixelSize: pane.compact ? 11 : 12
                         elide: Text.ElideRight
                     }
-                    Label { text: pane.format.percent(child.process.cpu || 0); font.pixelSize: 12; opacity: 0.7 }
+                    Label { text: pane.format.percent(child.process.cpu || 0); font.pixelSize: pane.compact ? 11 : 12; opacity: 0.7 }
                     Label {
                         text: "✕"
                         opacity: pane.actionable && pane.info.children.length > 1 && hover.hovered ? 1 : 0
@@ -163,11 +173,12 @@ Rectangle {
                 : pane.has && !pane.info.own ? qsTr("Run by another user, so it can't be ended from here.") : ""
             color: backend.error !== "" ? (theme.colors.red || theme.accent) : theme.foreground
             opacity: backend.error !== "" ? 1 : 0.6
-            font.pixelSize: 11
+            font.pixelSize: pane.small
             wrapMode: Text.Wrap
         }
         ActionButton {
             Layout.fillWidth: true
+            implicitHeight: pane.compact ? 26 : 34
             enabled: pane.actionable
             text: pane.has && pane.info.suspended ? qsTr("Resume") : qsTr("Suspend")
             keys: "S"
@@ -175,6 +186,7 @@ Rectangle {
         }
         ActionButton {
             Layout.fillWidth: true
+            implicitHeight: pane.compact ? 26 : 34
             enabled: pane.actionable
             text: qsTr("End (ask to quit)")
             keys: "Del"
@@ -182,6 +194,7 @@ Rectangle {
         }
         ActionButton {
             Layout.fillWidth: true
+            implicitHeight: pane.compact ? 26 : 34
             enabled: pane.actionable
             danger: true
             text: qsTr("Force kill")

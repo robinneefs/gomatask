@@ -26,6 +26,7 @@ omarchy plugin enable ggenie.gomatask
 | `Tab` | All, apps or background |
 | `1` – `5` | Sort by CPU, memory, GPU, disk or name |
 | `Esc` | Clear the filter |
+| `Ctrl+,` | Settings |
 | `?` | Show the shortcuts |
 | `Q` | Quit |
 
@@ -38,6 +39,10 @@ omarchy plugin enable ggenie.gomatask
 - Network is shown for the whole machine only.
 
 While the pointer is over the list, rows keep their order. The graphs cover the last two minutes. Click the CPU, memory, GPU or disk tile to sort by it.
+
+## Settings
+
+**Compact layout** shrinks everything and adds PID, user, threads and VRAM columns. Settings are kept in `~/.config/gomatask/settings.ini`.
 
 ## Build
 
