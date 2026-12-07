@@ -47,6 +47,8 @@ While the pointer is over the list, rows keep their order. The graphs cover the 
 
 ## Build
 
+Needs `base-devel`, `cmake`, `qt6-base`, `qt6-declarative` and `qt6-svg`, all part of Omarchy.
+
 ```bash
 bin/test
 cmake --install build --prefix ~/.local
