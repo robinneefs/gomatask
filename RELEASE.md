@@ -5,6 +5,7 @@
   - Fixed: `nvidia-smi` was started twice for every reading (about 2.5% by itself). It now stays running, and per-app GPU use is sampled only on Processes and GPU.
   - Memory: about 230 MB resident, mostly shared graphics and Qt libraries; 50–65 MB is its own, level after a few minutes.
   - GomaBar's reader: 0.2% and 12 MB of its own (70 MB resident); about 3% while its popup is open.
+  - Hidden (parked or on another workspace): about 0.15%; only the graph totals are read.
 - [ ] Check a slower machine or laptop, and a session of several hours.
 - [ ] Try the two password prompts for real: raising a priority, and **Look with my password** for a system port such as 53.
 - [ ] Enable the GomaTask plugin through `omarchy plugin add` on a clean setup.

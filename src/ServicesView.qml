@@ -19,7 +19,7 @@ Item {
 
     onVisibleChanged: if (visible) units.refreshServices()
     Component.onCompleted: if (visible) units.refreshServices()
-    Timer { interval: 5000; repeat: true; running: view.visible; onTriggered: units.refreshServices() }
+    Timer { interval: 5000; repeat: true; running: view.visible && !backend.hidden; onTriggered: units.refreshServices() }
 
     function act(service, action) {
         const go = () => units.act(service.scope, service.unit, action)

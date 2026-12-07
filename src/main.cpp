@@ -41,6 +41,25 @@ int tell(int argc, char *argv[], const char *message) {
     return socket.waitForBytesWritten(500) ? 0 : 1;
 }
 
+// Tells the backend when nobody can see the window: minimized, on a workspace
+// that isn't shown, or covered by a fullscreen one.
+class Visibility : public QObject {
+public:
+    Visibility(QWindow *window, Backend *backend) : QObject(window), m_window(window), m_backend(backend) {}
+
+    bool eventFilter(QObject *, QEvent *event) override {
+        if (event->type() == QEvent::Expose || event->type() == QEvent::Hide || event->type() == QEvent::Show)
+            QTimer::singleShot(0, this, [this] {
+                m_backend->setHidden(!m_window->isExposed());
+            });
+        return false;
+    }
+
+private:
+    QWindow *m_window;
+    Backend *m_backend;
+};
+
 } // namespace
 
 int main(int argc, char *argv[]) {
@@ -94,6 +113,9 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
+
+    if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()))
+        window->installEventFilter(new Visibility(window, &backend));
 
     // The list, whichever tab was open last.
     auto showList = [&engine] { engine.rootObjects().constFirst()->setProperty("view", QString()); };

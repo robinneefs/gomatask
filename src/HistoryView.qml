@@ -51,7 +51,7 @@ Item {
     onVisibleChanged: if (visible) { picked = -1; load() }
     onMinutesChanged: { picked = -1; load() }
     Component.onCompleted: if (visible) load()
-    Timer { interval: 15000; repeat: true; running: view.visible; onTriggered: view.load() }
+    Timer { interval: 15000; repeat: true; running: view.visible && !backend.hidden; onTriggered: view.load() }
 
     component Chart: Panel {
         id: panel

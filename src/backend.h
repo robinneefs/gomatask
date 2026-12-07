@@ -29,6 +29,8 @@ class Backend : public QObject {
     Q_PROPERTY(QString sortKey READ sortKey NOTIFY viewChanged)
     Q_PROPERTY(bool descending READ descending NOTIFY viewChanged)
     Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged)
+    // Nobody can see the window: only what the graphs need is read.
+    Q_PROPERTY(bool hidden READ hidden WRITE setHidden NOTIFY hiddenChanged)
     Q_PROPERTY(bool holdOrder READ holdOrder WRITE setHoldOrder NOTIFY holdOrderChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(bool compact READ compact WRITE setCompact NOTIFY compactChanged)
@@ -74,6 +76,8 @@ public:
     QString sortKey() const { return m_sortKey; }
     bool descending() const { return m_descending; }
     bool paused() const { return m_paused; }
+    bool hidden() const { return m_hidden; }
+    void setHidden(bool hidden);
     bool holdOrder() const { return m_holdOrder; }
     QString error() const { return m_error; }
     bool compact() const { return m_compact; }
@@ -140,6 +144,7 @@ signals:
     void selectedChanged();
     void viewChanged();
     void pausedChanged();
+    void hiddenChanged();
     void holdOrderChanged();
     void errorChanged();
     void compactChanged();
@@ -165,6 +170,9 @@ private:
     void setLimits(const warnings::Limits &limits);
     void watchForHogs();
     void readHardware();
+    void keepHardware(const QVariantMap &hardware);
+    void keepTotals(const Totals &totals);
+    void tick(); // while hidden
     void remember(const QString &key, const QVariant &value);
     const Row *selectedRow() const;
 
@@ -206,6 +214,10 @@ private:
     QString m_sortKey = "cpu";
     bool m_descending = true;
     bool m_paused = false;
+    bool m_hidden = false;
+    Sampler m_idle;          // its own counters, so the full readings aren't upset
+    Hardware m_idleHardware;
+    QElapsedTimer m_idleSince;
     bool m_holdOrder = false;
     QString m_error;
     bool m_compact = true;

@@ -275,6 +275,25 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(backend.stats().value("gpu").toDouble(), 12.0, 5000);
     }
 
+    void readsOnlyTheTotalsWhileHidden() {
+        Backend::Options options = offline();
+        Backend backend(options);
+        QSignalSpy updates(&backend, &Backend::updated);
+        backend.refresh();
+        QTRY_VERIFY(updates.size() > 0);
+        const int told = updates.size();
+        const int points = backend.history().value("cpu").toList().size();
+        backend.setHidden(true);
+        backend.refresh();
+        backend.refresh();
+        // The graphs go on; nothing on screen is told.
+        QCOMPARE(backend.history().value("cpu").toList().size(), points + 2);
+        QCOMPARE(updates.size(), told);
+        backend.setHidden(false);
+        backend.refresh();
+        QTRY_VERIFY(updates.size() > told);
+    }
+
     void findsWhoHoldsAPortOrAFile() {
         QCOMPARE(finder::parse(":3000").port, 3000);
         QCOMPARE(finder::parse("70000").port, 0);
