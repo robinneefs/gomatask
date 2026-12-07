@@ -11,6 +11,11 @@ BarWidget {
   implicitWidth: vertical ? barSize : content.implicitWidth + Style.space(17) + (alert.visible ? alert.width + partGap : 0)
   implicitHeight: vertical ? content.implicitHeight + Style.space(10) + (alert.visible ? alert.height + partGap : 0) : barSize
 
+  // The bar underlines an open widget at about half its width unless told
+  // otherwise; this one's underline spans all it shows.
+  readonly property real openPanelIndicatorWidth: implicitWidth - Style.space(17)
+  readonly property real openPanelIndicatorHeight: implicitHeight - Style.space(10)
+
   property var service: bar && bar.shell ? bar.shell.serviceFor(moduleName) : null
   // The look tool sets this to show readings without the service.
   property var preview: null
