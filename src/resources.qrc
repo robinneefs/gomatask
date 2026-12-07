@@ -8,6 +8,7 @@
         <file alias="DetailPane.qml">DetailPane.qml</file>
         <file alias="ThinScrollBar.qml">ThinScrollBar.qml</file>
         <file alias="SettingsDialog.qml">SettingsDialog.qml</file>
+        <file alias="RowMenu.qml">RowMenu.qml</file>
         <file alias="gomatask.svg">../share/gomatask.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
     </qresource>

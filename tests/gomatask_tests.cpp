@@ -563,6 +563,25 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!settings->property("visible").toBool());
 
+        // A right click on the second row selects it and opens its menu, which
+        // asks before ending anything.
+        auto *menu = window->findChild<QObject *>("rowMenu");
+        auto *list = item(window->contentItem(), "list");
+        QVERIFY(menu && list);
+        const QString second = backend.processes()->rows()[1].id;
+        QQuickItem *row = nullptr;
+        QVERIFY(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, row), Q_ARG(int, 1)));
+        QVERIFY(row);
+        QTest::mouseClick(window, Qt::RightButton, {}, row->mapToScene(QPointF(60, row->height() / 2)).toPoint());
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(backend.selectedId(), second);
+        QVERIFY(backend.holdOrder());
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject *>("menuEnd"), "triggered"));
+        QVERIFY(QMetaObject::invokeMethod(menu, "close"));
+        QTRY_VERIFY(confirm->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!confirm->property("visible").toBool());
+
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');
         QTRY_VERIFY(help->property("opened").toBool());

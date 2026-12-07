@@ -25,7 +25,7 @@ ApplicationWindow {
     readonly property bool compact: backend.compact
     readonly property bool wide: width >= 1000
     readonly property bool typing: search.activeFocus
-    readonly property bool asking: confirm.visible || settings.visible
+    readonly property bool asking: confirm.visible || settings.visible || rowMenu.visible
     readonly property var stats: backend.stats
     readonly property var history: backend.history
 
@@ -75,7 +75,10 @@ ApplicationWindow {
         if (info.id === undefined || !info.own || info.self || asking) return
         // The highlight stays on what is being asked about.
         backend.selectedId = info.id
-        const target = backend.target(pid)
+        carryOut(action, backend.target(pid))
+    }
+
+    function carryOut(action, target) {
         if (target.count === undefined) return
         if (action === "resume" || (action === "suspend" && !target.critical)) {
             backend.send(target, action)
@@ -84,6 +87,18 @@ ApplicationWindow {
         confirm.action = action
         confirm.target = target
         confirm.open()
+    }
+
+    // For a right click, or the Menu key on the selected row.
+    function openMenu(item) {
+        if (asking || !rowMenu.openFor()) return
+        if (item) {
+            rowMenu.popup()
+        } else {
+            list.reveal()
+            const row = list.itemAtIndex(backend.selectedIndex())
+            rowMenu.popup(row || list, 40, row ? row.height : 0)
+        }
     }
 
     Shortcut { sequence: "?"; enabled: !win.typing && !win.asking; onActivated: help.opened ? help.close() : help.open() }
@@ -108,6 +123,7 @@ ApplicationWindow {
     Shortcut { sequence: "3"; enabled: !win.typing; onActivated: backend.sortBy("gpu") }
     Shortcut { sequence: "4"; enabled: !win.typing; onActivated: backend.sortBy("disk") }
     Shortcut { sequence: "5"; enabled: !win.typing; onActivated: backend.sortBy("name") }
+    Shortcut { sequences: ["Menu", "Shift+F10"]; enabled: !win.asking; onActivated: win.openMenu(null) }
     Shortcut { sequence: "Ctrl+,"; enabled: !win.asking; onActivated: settings.open() }
 
     component Heading: Label {
@@ -318,7 +334,8 @@ ApplicationWindow {
 
                         function reveal() { positionViewAtIndex(backend.selectedIndex(), ListView.Contain) }
 
-                        HoverHandler { onHoveredChanged: backend.holdOrder = hovered }
+                        HoverHandler { id: listHover }
+                        Binding { target: backend; property: "holdOrder"; value: listHover.hovered || rowMenu.visible }
                         ScrollBar.vertical: ThinScrollBar {}
 
                         delegate: Item {
@@ -345,6 +362,14 @@ ApplicationWindow {
 
                             HoverHandler { id: over }
                             TapHandler { onTapped: { backend.selectedId = row.rowId; list.forceActiveFocus() } }
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                onTapped: {
+                                    backend.selectedId = row.rowId
+                                    list.forceActiveFocus()
+                                    win.openMenu(row)
+                                }
+                            }
 
                             Rectangle {
                                 anchors.fill: parent
@@ -602,6 +627,13 @@ ApplicationWindow {
         onClosed: list.forceActiveFocus()
     }
 
+    RowMenu {
+        id: rowMenu
+        objectName: "rowMenu"
+        onAct: (action, target) => Qt.callLater(win.carryOut, action, target)
+        onClosed: list.forceActiveFocus()
+    }
+
     SettingsDialog {
         id: settings
         objectName: "settings"
@@ -636,6 +668,7 @@ ApplicationWindow {
                     { keys: "Del", action: qsTr("End (ask to quit)") },
                     { keys: "⇧ Del", action: qsTr("Force kill") },
                     { keys: "S", action: qsTr("Suspend or resume") },
+                    { keys: "Menu", action: qsTr("Actions for the selected app (or right click)") },
                     { keys: "Space", action: qsTr("Pause updates") },
                     { keys: "Tab", action: qsTr("All, apps or background") },
                     { keys: "1 – 5", action: qsTr("Sort by CPU, memory, GPU, disk or name") },

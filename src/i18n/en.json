@@ -16,6 +16,7 @@
     "one": "%Ln process is affected.",
     "other": "%Ln processes are affected."
   },
+  "Actions for the selected app (or right click)": "Actions for the selected app (or right click)",
   "All": "All",
   "All, apps or background": "All, apps or background",
   "Apps": "Apps",
@@ -24,6 +25,8 @@
   "Cancel": "Cancel",
   "Clear the filter": "Clear the filter",
   "Compact layout": "Compact layout",
+  "Copy PID": "Copy PID",
+  "Copy command": "Copy command",
   "DISK": "DISK",
   "Disk": "Disk",
   "Done": "Done",

@@ -22,6 +22,7 @@ omarchy plugin enable ggenie.gomatask
 | `Del` | End (ask to quit) |
 | `Shift+Del` | Force kill |
 | `S` | Suspend or resume |
+| Right click, `Menu` or `Shift+F10` | Actions for an app |
 | `Space` | Pause updates |
 | `Tab` | All, apps or background |
 | `1` – `5` | Sort by CPU, memory, GPU, disk or name |
