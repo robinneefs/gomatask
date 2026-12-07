@@ -47,7 +47,8 @@ public:
     explicit Sampler(const QString &proc = "/proc", const QString &sys = "/sys");
 
     // seconds is the time since the previous call.
-    Snapshot sample(double seconds);
+    // Without processes only the totals are read, which is far cheaper.
+    Snapshot sample(double seconds, bool processes = true);
 
     // The start time of a live process, or 0 when it is gone.
     static quint64 startTime(int pid, const QString &proc = "/proc");

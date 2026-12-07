@@ -2,6 +2,17 @@
 
 A task manager for Omarchy, built to find what is slowing the machine down and stop it. CPU, memory, GPU, disk and network graphs sit above a list of apps, each with its helper processes grouped under it. It follows the Omarchy theme.
 
+## Bar widget
+
+`plugin/` is an Omarchy shell plugin that shows readings in the bar. Left click opens the busiest apps and lets you choose what the bar shows; right click opens GomaTask. It needs the app installed, since it reads from `gomatask watch`.
+
+```bash
+mkdir -p ~/.config/omarchy/plugins/ggenie.gomatask
+cp -r plugin/. ~/.config/omarchy/plugins/ggenie.gomatask/
+omarchy-shell shell rescanPlugins
+omarchy plugin enable ggenie.gomatask
+```
+
 ## Keys
 
 | Key | Does |

@@ -14,6 +14,7 @@
 #include <unistd.h>
 
 #include "grouping.h"
+#include "watch.h"
 
 namespace {
 
@@ -44,16 +45,8 @@ Backend::Backend(const Options &options, QObject *parent)
     m_pool.setMaxThreadCount(1);
 
     connect(&m_gpuQuery, &QProcess::finished, this, [this] {
-        const QList<QByteArray> fields = m_gpuQuery.readAllStandardOutput().split('\n').value(0).split(',');
-        if (m_gpuQuery.exitCode() != 0 || fields.size() < 5) {
-            m_gpu.clear();
-            return;
-        }
-        m_gpu = {{"gpu", fields[0].trimmed().toDouble()},
-                 {"gpuTemperature", fields[1].trimmed().toDouble()},
-                 {"vramUsed", fields[2].trimmed().toDouble() * 1048576},
-                 {"vramTotal", fields[3].trimmed().toDouble() * 1048576},
-                 {"gpuWatts", fields[4].trimmed().toDouble()}};
+        const QByteArray line = m_gpuQuery.readAllStandardOutput().split('\n').value(0);
+        m_gpu = m_gpuQuery.exitCode() == 0 ? parseGpu(line) : QVariantMap();
     });
     connect(&m_gpuMonitor, &QProcess::finished, this, [this] {
         m_gpuProcesses = parsePmon(m_gpuMonitor.readAllStandardOutput());

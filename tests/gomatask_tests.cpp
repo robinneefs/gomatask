@@ -1,5 +1,6 @@
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocalServer>
@@ -19,6 +20,7 @@
 #include "grouping.h"
 #include "theme.h"
 #include "translator.h"
+#include "watch.h"
 
 namespace {
 
@@ -255,6 +257,19 @@ private slots:
                                                " 0 99 G - - - - 3 Xwayland\n");
         QCOMPARE(result.value(1722), (QPair<double, qint64>(8, 164 * 1048576)));
         QCOMPARE(result.value(99).first, 0.0);
+    }
+
+    void watchPrintsOneJsonLine() {
+        QVERIFY(parseGpu("[N/A], 1, 2, 3, 4").isEmpty());
+        QCOMPARE(parseGpu("12, 50, 1024, 12282, 48.1").value("vramUsed").toDouble(), 1024.0 * 1048576);
+
+        Backend backend(offline());
+        backend.apply(sample(50, 10));
+        const QByteArray line = watchLine(backend.stats(), &backend);
+        QCOMPARE(line.count('\n'), 1);
+        const QJsonObject object = QJsonDocument::fromJson(line).object();
+        QCOMPARE(object["apps"].toArray().size(), 2);
+        QCOMPARE(object["apps"].toArray().first()["name"].toString(), QString("alpha-gt"));
     }
 
     void filtersSortsAndHoldsTheOrder() {

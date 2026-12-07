@@ -1,0 +1,105 @@
+#include "watch.h"
+
+#include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
+#include <QTimer>
+
+#include <algorithm>
+#include <csignal>
+#include <cstdio>
+#include <sys/prctl.h>
+
+#include "backend.h"
+#include "sampler.h"
+
+namespace {
+
+void print(const QByteArray &line) {
+    // A closed pipe means nobody is listening any more.
+    if (std::fwrite(line.constData(), 1, line.size(), stdout) != size_t(line.size()) || std::fflush(stdout) != 0)
+        QCoreApplication::quit();
+}
+
+} // namespace
+
+QVariantMap parseGpu(const QByteArray &line) {
+    const QList<QByteArray> fields = line.split(',');
+    bool number = false;
+    if (fields.size() < 5)
+        return {};
+    const double usage = fields[0].trimmed().toDouble(&number);
+    if (!number)
+        return {};
+    return {{"gpu", usage},
+            {"gpuTemperature", fields[1].trimmed().toDouble()},
+            {"vramUsed", fields[2].trimmed().toDouble() * 1048576},
+            {"vramTotal", fields[3].trimmed().toDouble() * 1048576},
+            {"gpuWatts", fields[4].trimmed().toDouble()}};
+}
+
+QByteArray watchLine(const QVariantMap &stats, const Backend *backend) {
+    QJsonObject line = QJsonObject::fromVariantMap(stats);
+    if (backend) {
+        QJsonArray apps;
+        const QVector<Row> &rows = const_cast<Backend *>(backend)->processes()->rows();
+        for (int i = 0; i < std::min<int>(5, rows.size()); ++i)
+            apps << QJsonObject{{"name", rows[i].name}, {"icon", rows[i].icon}, {"cpu", rows[i].cpu},
+                                {"memory", double(rows[i].memory)}, {"count", rows[i].count}};
+        line.insert("apps", apps);
+    }
+    return QJsonDocument(line).toJson(QJsonDocument::Compact) + '\n';
+}
+
+int watch(int argc, char *argv[]) {
+    // Goes when whatever started it goes, even if that was killed.
+    prctl(PR_SET_PDEATHSIG, SIGTERM);
+    QCoreApplication app(argc, argv);
+    app.setApplicationName("gomatask");
+
+    if (app.arguments().contains("--apps")) {
+        Backend backend;
+        QObject::connect(&backend, &Backend::updated, &app,
+                         [&backend] { print(watchLine(backend.stats(), &backend)); });
+        return app.exec();
+    }
+
+    Sampler sampler;
+    QVariantMap gpu;
+
+    // One long-running nvidia-smi, rather than starting it every two seconds.
+    QProcess monitor;
+    monitor.setChildProcessModifier([] { prctl(PR_SET_PDEATHSIG, SIGKILL); });
+    QObject::connect(&monitor, &QProcess::readyReadStandardOutput, &app, [&] {
+        while (monitor.canReadLine())
+            gpu = parseGpu(monitor.readLine());
+    });
+    QObject::connect(&monitor, &QProcess::finished, &app, [&] { gpu.clear(); });
+    monitor.start("nvidia-smi", {"--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw",
+                                 "--format=csv,noheader,nounits", "-l", "2"});
+
+    QElapsedTimer since;
+    since.start();
+    auto read = [&] {
+        const Totals t = sampler.sample(since.restart() / 1000.0, false).totals;
+        QVariantMap stats{{"cpu", t.cpu}, {"cpuTemperature", t.cpuTemperature},
+                          {"memoryUsed", double(t.memoryUsed)}, {"memoryTotal", double(t.memoryTotal)},
+                          {"diskRead", t.diskRead}, {"diskWrite", t.diskWrite},
+                          {"netDown", t.netDown}, {"netUp", t.netUp}, {"hasGpu", !gpu.isEmpty()}};
+        stats.insert(gpu);
+        print(watchLine(stats));
+    };
+    sampler.sample(0, false);
+    QTimer timer;
+    QObject::connect(&timer, &QTimer::timeout, &app, read);
+    timer.start(2000);
+    QTimer::singleShot(500, &app, read);
+
+    const int result = app.exec();
+    monitor.kill();
+    monitor.waitForFinished(500);
+    return result;
+}

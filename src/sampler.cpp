@@ -40,10 +40,13 @@ quint64 Sampler::startTime(int pid, const QString &proc) {
     return fields.size() > 19 ? fields[19].toULongLong() : 0;
 }
 
-Snapshot Sampler::sample(double seconds) {
+Snapshot Sampler::sample(double seconds, bool processes) {
     Snapshot snapshot;
     quint64 elapsed = 0;
     readTotals(snapshot.totals, seconds, &elapsed);
+
+    if (!processes)
+        return snapshot;
 
     static const qint64 pageSize = sysconf(_SC_PAGESIZE);
     QHash<int, Previous> seen;

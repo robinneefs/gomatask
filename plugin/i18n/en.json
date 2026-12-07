@@ -1,0 +1,19 @@
+{
+  "broken": "No readings. Check that GomaTask is installed.",
+  "busiest": "Busiest apps",
+  "reading": "Reading…",
+  "open": "Open GomaTask",
+  "customize": "Customize",
+  "customize.title": "Show in the bar",
+  "graph": "Graph",
+  "done": "Done",
+  "hot": "Temperatures also appear on their own above %1 °C.",
+  "reading.cpu": "CPU use",
+  "reading.gpu": "GPU use",
+  "reading.memory": "Memory",
+  "reading.vram": "Video memory",
+  "reading.cpuTemperature": "CPU temperature",
+  "reading.gpuTemperature": "GPU temperature",
+  "reading.network": "Network",
+  "reading.disk": "Disk activity"
+}

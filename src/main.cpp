@@ -10,12 +10,19 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <cstring>
+
 #include "appinfo.h"
 #include "backend.h"
 #include "theme.h"
 #include "translator.h"
+#include "watch.h"
 
 int main(int argc, char *argv[]) {
+    // The bar widget's readings need no window or display.
+    if (argc > 1 && std::strcmp(argv[1], "watch") == 0)
+        return watch(argc, argv);
+
     QGuiApplication app(argc, argv);
     app.setApplicationName("gomatask");
     app.setApplicationVersion("0.1.0");
