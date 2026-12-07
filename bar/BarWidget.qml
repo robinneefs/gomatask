@@ -31,9 +31,36 @@ BarWidget {
   function amount(hog) {
     return hog.kind === "cpu" ? number(hog.value) + "%" : gigabytes(hog.value)
   }
+  readonly property string reader: Quickshell.env("HOME") + "/.local/bin/gomabar"
+  // Changes shown at once, until the reader reports the same.
+  property var pending: ({})
+  readonly property var reported: (preview ? preview.limits : service ? service.limits : null)
+    || ({ enabled: true, cpu: 25, memory: 8, minutes: 3, quietGames: true, ignored: [] })
+  readonly property var limits: Object.assign({}, reported, pending)
+  onReportedChanged: {
+    const left = {}
+    for (const key in pending)
+      if (JSON.stringify(reported[key]) !== JSON.stringify(pending[key])) left[key] = pending[key]
+    pending = left
+  }
+  function later(key, value) {
+    const next = Object.assign({}, pending)
+    next[key] = value
+    pending = next
+  }
+  function setLimit(name, value) {
+    later(name, value)
+    Quickshell.execDetached([reader, "set", name, String(Number(value))])
+  }
   function ignore(process) {
     hushed = hushed.concat(String(process))
-    Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/gomabar", "ignore", String(process)])
+    later("ignored", (limits.ignored || []).filter(name => name !== process).concat(String(process)))
+    Quickshell.execDetached([reader, "ignore", String(process)])
+  }
+  function unignore(process) {
+    hushed = hushed.filter(name => name !== process)
+    later("ignored", (limits.ignored || []).filter(name => name !== process))
+    Quickshell.execDetached([reader, "unignore", String(process)])
   }
   // The chosen command, or GomaTask when it is installed, or else btop.
   readonly property string taskManager: String(option("taskManager", "")).trim()
@@ -51,6 +78,7 @@ BarWidget {
 
   property bool popupOpen: false
   property bool customizing: false
+  property string section: "readings" // the Customize tab: readings, look or warnings
 
   // Readings belong to a part of the machine and share its label on the bar.
   readonly property var groups: [

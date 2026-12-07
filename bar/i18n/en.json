@@ -4,8 +4,6 @@
   "reading": "Reading…",
   "open": "Open task manager",
   "customize": "Customize",
-  "customize.title": "Show in the bar",
-  "graph": "Graph",
   "done": "Done",
   "hot": "Show temperatures above %1 °C",
   "reading.cpu": "Usage",
@@ -32,5 +30,17 @@
   "warning.memory": "%1 memory for %2 min",
   "show": "Show",
   "ignore": "Ignore",
-  "reading.battery": "Charge"
+  "reading.battery": "Charge",
+  "section.readings": "Readings",
+  "section.look": "Look",
+  "section.warnings": "Warnings",
+  "readings.hint": "Pick what the bar shows. %1 adds a small graph.",
+  "warn": "Warn about heavy apps",
+  "warn.about": "Names an app in the bar when it stays over a limit.",
+  "limit.cpu": "CPU above",
+  "limit.memory": "Memory above",
+  "limit.minutes": "For at least",
+  "minutes": "%1 min",
+  "quiet": "Quiet during games",
+  "ignored": "Ignored apps"
 }

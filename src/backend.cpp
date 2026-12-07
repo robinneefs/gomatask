@@ -661,9 +661,9 @@ void Backend::watchForHogs() {
         m_tracked.start();
     const QVariantList own = m_tracker.update(apps, seconds, m_limits);
     const warnings::Limits saved = warnings::Limits::load(m_options.settings);
-    // The widget may have added to the ignore list since.
-    if (!m_options.settings.isEmpty() && saved.ignored != m_limits.ignored) {
-        m_limits.ignored = saved.ignored;
+    // GomaBar changes the same settings.
+    if (!m_options.settings.isEmpty() && !(saved == m_limits)) {
+        m_limits = saved;
         emit limitsChanged();
     }
     QVariantList shared;
@@ -738,8 +738,7 @@ void Backend::readHardware() {
 }
 
 QVariantMap Backend::limits() const {
-    return {{"enabled", m_limits.enabled}, {"cpu", m_limits.cpu}, {"memory", m_limits.memory},
-            {"minutes", m_limits.minutes}, {"ignored", m_limits.ignored}, {"quietGames", m_limits.quietGames}};
+    return m_limits.map();
 }
 
 void Backend::setLimits(const warnings::Limits &limits) {
@@ -755,16 +754,7 @@ void Backend::setLimits(const warnings::Limits &limits) {
 
 void Backend::setLimit(const QString &name, int value) {
     warnings::Limits limits = m_limits;
-    if (name == "enabled")
-        limits.enabled = value != 0;
-    else if (name == "cpu")
-        limits.cpu = value;
-    else if (name == "memory")
-        limits.memory = value;
-    else if (name == "minutes")
-        limits.minutes = value;
-    else if (name == "quietGames")
-        limits.quietGames = value != 0;
+    limits.set(name, value);
     setLimits(limits);
 }
 

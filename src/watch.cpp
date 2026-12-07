@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -145,10 +146,15 @@ int watch(int argc, char *argv[]) {
             {"memory", t.memoryTotal ? 100.0 * t.memoryUsed / t.memoryTotal : 0},
             {"gpu", gpu.value("gpu").toDouble()}, {"gpuTemperature", gpu.value("gpuTemperature").toDouble()}};
         const QDateTime now = QDateTime::currentDateTime();
-        recorder.add(now, totals, apps);
+        // History is only worth keeping where GomaTask is there to show it.
+        const bool keep = QFileInfo::exists(QDir::homePath() + "/.local/bin/gomatask")
+            || QFileInfo::exists("/usr/bin/gomatask");
+        if (keep)
+            recorder.add(now, totals, apps);
         const QVariantMap session = sessions.add(now, game, totals);
         if (!session.isEmpty()) {
-            games::save(records, session);
+            if (keep)
+                games::save(records, session);
             QProcess::startDetached("omarchy-notification-send",
                 {"GomaBar", QCoreApplication::translate("watch", "%1: %2 min. CPU up to %3 °C, GPU up to %4 °C.")
                     .arg(session.value("name").toString())
@@ -177,8 +183,10 @@ int watch(int argc, char *argv[]) {
                           {"netDown", t.netDown}, {"netUp", t.netUp}, {"hasGpu", !gpu.isEmpty()}};
         stats.insert(gpu);
         stats.insert(sensors::battery());
-        // Read every time, so ignoring an app takes effect at once.
-        stats.insert("warnings", warnings::wanted(hogs, warnings::Limits::load(settings)));
+        // Read every time, so a change takes effect at once.
+        const warnings::Limits limits = warnings::Limits::load(settings);
+        stats.insert("warnings", warnings::wanted(hogs, limits));
+        stats.insert("limits", limits.map());
         print(watchLine(stats));
     };
     sampler.sample(0, false);

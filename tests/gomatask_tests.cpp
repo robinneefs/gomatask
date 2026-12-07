@@ -316,6 +316,30 @@ private slots:
         QCOMPARE(again.chartScale("down eth0", 100), 0.0);
     }
 
+    void sharesWarningSettingsWithTheBar() {
+        QTemporaryDir dir;
+        const QString settings = dir.filePath("settings.ini");
+        warnings::Limits limits = warnings::Limits::load(settings);
+        limits.set("cpu", 500);
+        limits.set("memory", 0);
+        limits.set("enabled", 0);
+        limits.set("nonsense", 3);
+        QCOMPARE(limits.cpu, 100);
+        QCOMPARE(limits.memory, 1);
+        QVERIFY(!limits.enabled);
+        QCOMPARE(limits.map().value("cpu").toInt(), 100);
+
+        // An open app picks up what the bar saved.
+        Backend::Options options = offline();
+        options.settings = settings;
+        Backend backend(options);
+        QVERIFY(backend.limits().value("enabled").toBool());
+        limits.save(settings);
+        backend.refresh();
+        QTRY_VERIFY(!backend.limits().value("enabled").toBool());
+        QCOMPARE(backend.limits().value("cpu").toInt(), 100);
+    }
+
     void findsWhoHoldsAPortOrAFile() {
         QCOMPARE(finder::parse(":3000").port, 3000);
         QCOMPARE(finder::parse("70000").port, 0);

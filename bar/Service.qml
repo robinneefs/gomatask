@@ -15,6 +15,7 @@ Item {
   property var history: ({})
   property var apps: []
   property var hogs: []
+  property var limits: null // the warning settings, as the reader last saw them
   property int viewers: 0
   property bool failed: false
   readonly property int samples: 30
@@ -67,6 +68,7 @@ Item {
 
   function take(next) {
     stats = next
+    if (next.limits && JSON.stringify(next.limits) !== JSON.stringify(limits)) limits = next.limits
     const found = Array.isArray(next.warnings) ? next.warnings.slice(0, 3) : []
     // Only when it differs, so the bar isn't rebuilt every two seconds.
     if (JSON.stringify(found) !== JSON.stringify(hogs)) hogs = found

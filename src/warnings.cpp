@@ -31,6 +31,28 @@ Limits Limits::load(const QString &settings) {
     return limits;
 }
 
+void Limits::set(const QString &name, int value) {
+    if (name == "enabled")
+        enabled = value != 0;
+    else if (name == "cpu")
+        cpu = std::clamp(value, 1, 100);
+    else if (name == "memory")
+        memory = std::clamp(value, 1, 1024);
+    else if (name == "minutes")
+        minutes = std::clamp(value, 0, 120);
+    else if (name == "quietGames")
+        quietGames = value != 0;
+}
+
+QVariantMap Limits::map() const {
+    return {{"enabled", enabled}, {"cpu", cpu}, {"memory", memory}, {"minutes", minutes},
+            {"ignored", ignored}, {"quietGames", quietGames}};
+}
+
+bool Limits::operator==(const Limits &other) const {
+    return map() == other.map();
+}
+
 void Limits::save(const QString &settings) const {
     if (settings.isEmpty())
         return;

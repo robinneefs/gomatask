@@ -22,6 +22,10 @@ struct Limits {
 
     static Limits load(const QString &settings);
     void save(const QString &settings) const;
+    // name: "enabled", "cpu", "memory", "minutes" or "quietGames", kept in range.
+    void set(const QString &name, int value);
+    QVariantMap map() const;
+    bool operator==(const Limits &other) const;
 };
 
 // What the tracker needs to know about one app.

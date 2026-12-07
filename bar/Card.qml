@@ -318,42 +318,50 @@ Column {
     }
   }
 
+  // The one space used inside every card and between them.
+  readonly property int pad: Style.space(10)
+
+  // A card of rows with the same room on all four sides.
+  component Group: Surface {
+    default property alias rows: inner.data
+    property int gap: Style.space(4)
+    width: parent ? parent.width : 0
+    height: inner.implicitHeight + root.pad * 2
+    Column {
+      id: inner
+      x: root.pad
+      y: root.pad
+      width: parent.width - root.pad * 2
+      spacing: parent.gap
+    }
+  }
+
+  // A name, and a switch at the far end.
   component Option: Item {
     id: option
     property alias text: words.text
     property bool checked: false
-    property color mark: "transparent"
-    property real indent: 0
     signal toggled()
-    default property alias extra: extras.data
     width: parent ? parent.width : 0
-    height: Style.space(30)
+    height: Style.space(26)
 
+    Words {
+      id: words
+      anchors.left: parent.left
+      anchors.right: knob.left
+      anchors.rightMargin: Style.space(8)
+      anchors.verticalCenter: parent.verticalCenter
+      elide: Text.ElideRight
+    }
     ToggleSwitch {
       id: knob
-      anchors.left: parent.left
-      anchors.leftMargin: option.indent
+      anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       trackHeight: Style.space(16)
       checked: option.checked
       foreground: root.ink
       accent: root.accent
       onToggled: option.toggled()
-    }
-    Words {
-      id: words
-      anchors.left: knob.right
-      anchors.leftMargin: Style.space(6)
-      anchors.right: extras.left
-      anchors.verticalCenter: parent.verticalCenter
-      opacity: option.checked ? 1 : 0.55
-      elide: Text.ElideRight
-    }
-    Row {
-      id: extras
-      anchors.right: parent.right
-      anchors.rightMargin: Style.space(6)
-      anchors.verticalCenter: parent.verticalCenter
     }
   }
 
@@ -365,18 +373,13 @@ Column {
     property string current
     signal picked(string key)
     width: parent ? parent.width : 0
-    height: Style.space(32)
+    height: Style.space(26)
 
-    Words {
-      id: caption
-      x: Style.space(8)
-      anchors.verticalCenter: parent.verticalCenter
-    }
+    Words { id: caption; anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter }
     Row {
       anchors.right: parent.right
-      anchors.rightMargin: Style.space(6)
       anchors.verticalCenter: parent.verticalCenter
-      spacing: Style.space(3)
+      spacing: Style.space(4)
       Repeater {
         model: pick.choices
         Press {
@@ -389,18 +392,109 @@ Column {
     }
   }
 
-  // The choice of readings and how they look.
+  // A limit, with a step down and up.
+  component Step: Item {
+    id: step
+    property alias text: name.text
+    property string shown
+    property int value
+    property int from
+    property int to
+    property int by: 1
+    signal changed(int value)
+    width: parent ? parent.width : 0
+    height: Style.space(26)
+
+    Words { id: name; anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter }
+    Row {
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: Style.space(4)
+      Press {
+        implicitWidth: Style.space(26)
+        text: "−"
+        opacity: step.value > step.from ? 1 : 0.35
+        onClicked: if (step.value > step.from) step.changed(Math.max(step.from, step.value - step.by))
+      }
+      Words {
+        width: Style.space(56)
+        anchors.verticalCenter: parent.verticalCenter
+        horizontalAlignment: Text.AlignHCenter
+        text: step.shown
+      }
+      Press {
+        implicitWidth: Style.space(26)
+        text: "+"
+        opacity: step.value < step.to ? 1 : 0.35
+        onClicked: if (step.value < step.to) step.changed(Math.min(step.to, step.value + step.by))
+      }
+    }
+  }
+
+  // A reading to show or not. Shown, it has its graph switch attached.
+  component Reading: Rectangle {
+    id: chip
+    required property string key
+    readonly property var entry: root.widget.readings.find(item => item.id === key) || null
+    readonly property bool on: entry !== null
+    readonly property bool graphed: on && entry.graph
+    width: label.implicitWidth + Style.space(18) + (on ? Style.space(26) : 0)
+    height: Style.space(26)
+    radius: root.corner
+    color: on ? Qt.alpha(root.accent, 0.16) : Qt.alpha(root.ink, over.containsMouse ? 0.12 : 0.05)
+    border.color: on ? Qt.alpha(root.accent, 0.4) : Qt.alpha(root.ink, 0.07)
+
+    Words {
+      id: label
+      x: Style.space(9)
+      anchors.verticalCenter: parent.verticalCenter
+      text: root.widget.title(chip.key)
+      color: chip.on ? root.accent : root.ink
+    }
+    MouseArea {
+      id: over
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onClicked: root.widget.toggleReading(chip.key)
+    }
+    Rectangle {
+      visible: chip.on
+      anchors.right: parent.right
+      anchors.rightMargin: Style.space(3)
+      anchors.verticalCenter: parent.verticalCenter
+      width: Style.space(22)
+      height: Style.space(20)
+      radius: root.corner
+      color: chip.graphed ? root.accent : Qt.alpha(root.ink, graph.containsMouse ? 0.18 : 0.08)
+      Words {
+        anchors.centerIn: parent
+        text: "\u{F012A}"
+        font.pixelSize: root.small
+        color: chip.graphed ? Commons.Color.popups.background : root.ink
+      }
+      MouseArea {
+        id: graph
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.widget.toggleGraph(chip.key)
+      }
+    }
+  }
+
+  // What the bar shows, how it looks, and when it warns.
   Column {
     visible: root.widget.customizing
     width: parent.width
-    spacing: Style.space(6)
+    spacing: Style.space(8)
 
     Item {
       width: parent.width
-      height: Style.space(30)
+      height: Style.space(26)
       Words {
         anchors.verticalCenter: parent.verticalCenter
-        text: root.strings.t("customize.title")
+        text: root.strings.t("customize")
         font.pixelSize: Math.round(Style.font.body * 1.2)
         font.bold: true
       }
@@ -412,14 +506,94 @@ Column {
       }
     }
 
-    Surface {
+    Row {
       width: parent.width
-      height: looks.implicitHeight + Style.space(8)
-      Column {
-        id: looks
-        x: Style.space(2)
-        y: Style.space(4)
-        width: parent.width - x * 2
+      spacing: Style.space(4)
+      Repeater {
+        model: ["readings", "look", "warnings"]
+        Press {
+          required property string modelData
+          width: (parent.width - parent.spacing * 2) / 3
+          text: root.strings.t("section." + modelData)
+          on: root.widget.section === modelData
+          onClicked: root.widget.section = modelData
+        }
+      }
+    }
+
+    // Readings, part by part. Those on the bar come first, in their order there.
+    Column {
+      visible: root.widget.section === "readings"
+      width: parent.width
+      spacing: Style.space(8)
+
+      Repeater {
+        model: root.widget.chosenGroups.concat(root.widget.groups.map(group => group.id)
+          .filter(id => root.widget.chosenGroups.indexOf(id) < 0))
+        Group {
+          id: part
+          required property string modelData
+          readonly property var members: root.widget.groups.find(group => group.id === modelData).members
+          readonly property int at: root.widget.chosenGroups.indexOf(modelData)
+          gap: Style.space(8)
+
+          Item {
+            width: parent.width
+            height: Style.space(20)
+            PartIcon {
+              id: glyph
+              anchors.left: parent.left
+              anchors.verticalCenter: parent.verticalCenter
+              card: part.modelData === "gpu"
+              glyph: root.widget.icon(part.members[0])
+              color: root.widget.tint(part.members[0])
+              family: Style.font.family
+              size: Style.font.body
+            }
+            Caption {
+              anchors.left: glyph.right
+              anchors.leftMargin: Style.space(8)
+              anchors.verticalCenter: parent.verticalCenter
+              text: root.widget.label(part.members[0])
+              opacity: 0.8
+            }
+            Row {
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              spacing: Style.space(4)
+              visible: part.at >= 0 && root.widget.chosenGroups.length > 1
+              Press { implicitHeight: Style.space(20); text: "↑"; opacity: part.at > 0 ? 1 : 0.3; onClicked: root.widget.moveGroup(part.modelData, -1) }
+              Press { implicitHeight: Style.space(20); text: "↓"; opacity: part.at < root.widget.chosenGroups.length - 1 ? 1 : 0.3; onClicked: root.widget.moveGroup(part.modelData, 1) }
+            }
+          }
+          Flow {
+            width: parent.width
+            spacing: Style.space(4)
+            Repeater {
+              model: part.members
+              Reading {
+                required property string modelData
+                key: modelData
+              }
+            }
+          }
+        }
+      }
+      Words {
+        width: parent.width
+        wrapMode: Text.Wrap
+        font.pixelSize: root.small
+        opacity: 0.55
+        text: root.strings.t("readings.hint").arg("\u{F012A}")
+      }
+    }
+
+    Column {
+      visible: root.widget.section === "look"
+      width: parent.width
+      spacing: Style.space(8)
+
+      Group {
         Option {
           text: root.strings.t("colors")
           checked: root.widget.colored
@@ -435,6 +609,8 @@ Column {
           checked: root.widget.hotTemperatures
           onToggled: root.widget.store("hotTemperatures", !root.widget.hotTemperatures)
         }
+      }
+      Group {
         Pick {
           text: root.strings.t("divider")
           choices: ["none", "line", "dot"]
@@ -450,72 +626,73 @@ Column {
       }
     }
 
-    Repeater {
-      // Parts on the bar first, in their order there.
-      model: root.widget.chosenGroups.concat(root.widget.groups.map(group => group.id)
-        .filter(id => root.widget.chosenGroups.indexOf(id) < 0))
-      Surface {
-        id: section
-        required property string modelData
-        readonly property var members: root.widget.groups.find(group => group.id === modelData).members
-        readonly property int at: root.widget.chosenGroups.indexOf(modelData)
-        width: parent.width
-        height: rows.implicitHeight + Style.space(8)
+    Column {
+      visible: root.widget.section === "warnings"
+      width: parent.width
+      spacing: Style.space(8)
 
-        Column {
-          id: rows
-          x: Style.space(2)
-          y: Style.space(4)
-          width: parent.width - x * 2
-
-          Item {
-            width: parent.width
-            height: Style.space(26)
-            PartIcon {
-              id: glyph
-              x: Style.space(8)
-              anchors.verticalCenter: parent.verticalCenter
-              card: section.modelData === "gpu"
-              glyph: root.widget.icon(section.members[0])
-              color: root.widget.tint(section.members[0])
-              family: Style.font.family
-              size: Style.font.body
-            }
-            Caption {
-              anchors.left: glyph.right
-              anchors.leftMargin: Style.space(8)
-              anchors.verticalCenter: parent.verticalCenter
-              text: root.widget.label(section.members[0])
-              opacity: 0.8
-            }
-            Row {
-              anchors.right: parent.right
-              anchors.rightMargin: Style.space(6)
-              anchors.verticalCenter: parent.verticalCenter
-              spacing: Style.space(3)
-              visible: section.at >= 0 && root.widget.chosenGroups.length > 1
-              Press { text: "↑"; opacity: section.at > 0 ? 1 : 0.3; onClicked: root.widget.moveGroup(section.modelData, -1) }
-              Press { text: "↓"; opacity: section.at < root.widget.chosenGroups.length - 1 ? 1 : 0.3; onClicked: root.widget.moveGroup(section.modelData, 1) }
-            }
-          }
-
+      Group {
+        Option {
+          text: root.strings.t("warn")
+          checked: root.widget.limits.enabled
+          onToggled: root.widget.setLimit("enabled", !root.widget.limits.enabled)
+        }
+        Words {
+          width: parent.width
+          wrapMode: Text.Wrap
+          font.pixelSize: root.small
+          opacity: 0.55
+          text: root.strings.t("warn.about")
+        }
+      }
+      Group {
+        visible: root.widget.limits.enabled
+        Step {
+          text: root.strings.t("limit.cpu")
+          value: root.widget.limits.cpu
+          shown: root.widget.number(value) + "%"
+          from: 5
+          to: 95
+          by: 5
+          onChanged: next => root.widget.setLimit("cpu", next)
+        }
+        Step {
+          text: root.strings.t("limit.memory")
+          value: root.widget.limits.memory
+          shown: root.widget.number(value) + " GB"
+          from: 1
+          to: 64
+          onChanged: next => root.widget.setLimit("memory", next)
+        }
+        Step {
+          text: root.strings.t("limit.minutes")
+          value: root.widget.limits.minutes
+          shown: root.strings.t("minutes").arg(root.widget.number(value))
+          from: 1
+          to: 30
+          onChanged: next => root.widget.setLimit("minutes", next)
+        }
+        Option {
+          text: root.strings.t("quiet")
+          checked: root.widget.limits.quietGames
+          onToggled: root.widget.setLimit("quietGames", !root.widget.limits.quietGames)
+        }
+      }
+      Group {
+        id: ignored
+        readonly property var names: root.widget.limits.ignored || []
+        visible: root.widget.limits.enabled && names.length > 0
+        gap: Style.space(8)
+        Caption { text: root.strings.t("ignored") }
+        Flow {
+          width: parent.width
+          spacing: Style.space(4)
           Repeater {
-            model: section.members
-            Option {
-              id: choice
+            model: ignored.names
+            Press {
               required property string modelData
-              readonly property var entry: root.widget.readings.find(item => item.id === modelData) || null
-              indent: Style.space(14)
-              text: root.widget.title(modelData)
-              checked: entry !== null
-              onToggled: root.widget.toggleReading(modelData)
-
-              Press {
-                visible: choice.entry !== null
-                text: root.strings.t("graph")
-                on: choice.entry !== null && choice.entry.graph
-                onClicked: root.widget.toggleGraph(choice.modelData)
-              }
+              text: modelData + "  ✕"
+              onClicked: root.widget.unignore(modelData)
             }
           }
         }
