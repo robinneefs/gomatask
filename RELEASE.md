@@ -7,5 +7,5 @@
 - [ ] Try the two password prompts for real: raising a priority, and **Look with my password** for a system port such as 53.
 - [ ] Enable the GomaTask plugin through `omarchy plugin add` on a clean setup.
 - [ ] Try AMD or Intel graphics and a laptop battery on real hardware.
-- [ ] Screenshots and `preview.png` for both listings; GomaBar's icon decided.
+- [ ] Screenshots and `preview.png` for both listings.
 - [ ] Make `gomatask` and `gomabar` public, then submit both to the marketplace.

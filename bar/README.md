@@ -1,3 +1,5 @@
+<img src="icon.svg" width="96" alt="">
+
 # GomaBar
 
 CPU, GPU, memory, network, disk and battery readings in the Omarchy bar. Left click shows the busiest apps and lets you choose what the bar shows. Right click opens your task manager. It warns you about apps that keep using too much.

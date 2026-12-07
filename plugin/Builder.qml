@@ -11,13 +11,14 @@ Item {
   property string title     // what to call it
   property string script    // build-plugin's path
   property string source    // the folder with CMakeLists.txt
+  property string icon      // for its notifications
   property bool ready: false
 
   signal built()
 
   function check() { if (!probe.running && !build.running) probe.running = true }
   function notify(summary, body) {
-    const sender = notifier.createObject(root, { command: ["notify-send", "--app-name=" + title, summary, body] })
+    const sender = notifier.createObject(root, { command: ["notify-send", "--app-name=" + title, "--icon=" + icon, summary, body] })
     sender.running = true
   }
 
@@ -60,7 +61,7 @@ Item {
 
   Process {
     id: tools
-    command: ["notify-send", "--app-name=" + root.title, "--wait", "--action=add=Add them",
+    command: ["notify-send", "--app-name=" + root.title, "--icon=" + root.icon, "--wait", "--action=add=Add them",
               root.title + " needs build tools", "They are added in a terminal."]
     stdout: StdioCollector {
       waitForEnd: true

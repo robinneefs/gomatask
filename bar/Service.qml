@@ -27,6 +27,7 @@ Item {
     id: builder
     program: "gomabar"
     title: "GomaBar"
+    icon: root.local("icon.svg")
     script: root.local("build-plugin")
     source: root.local(".").replace(/\/$/, "")
     // A newly built reader replaces the running one.
