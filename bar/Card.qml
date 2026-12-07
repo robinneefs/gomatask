@@ -76,7 +76,7 @@ Column {
       height: Style.space(26)
       Words {
         anchors.verticalCenter: parent.verticalCenter
-        text: "GomaTask"
+        text: "GomaBar"
         font.pixelSize: Math.round(Style.font.body * 1.2)
         font.bold: true
       }

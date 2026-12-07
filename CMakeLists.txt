@@ -9,7 +9,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 DBus Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 DBus)
 
 # Everything but main.cpp, shared by the app and the tests, so each source
 # compiles once and a new file in src/ needs no line here.
@@ -24,12 +24,19 @@ target_compile_options(gomatask_core PUBLIC -Wall -Wextra)
 add_executable(gomatask src/main.cpp src/resources.qrc)
 target_link_libraries(gomatask PRIVATE gomatask_core)
 
-# The tests load the real Main.qml, so they carry the resources too.
-enable_testing()
-add_executable(gomatask_tests tests/gomatask_tests.cpp src/resources.qrc)
-target_link_libraries(gomatask_tests PRIVATE gomatask_core Qt6::Test)
-add_test(NAME gomatask_tests COMMAND gomatask_tests)
-set_tests_properties(gomatask_tests PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+# GomaBar's reader. Released from its own repository (bin/release-bar).
+add_executable(gomabar reader/main.cpp)
+target_link_libraries(gomabar PRIVATE gomatask_core)
+
+include(CTest)
+if(BUILD_TESTING)
+  find_package(Qt6 REQUIRED COMPONENTS Test)
+  # The tests load the real Main.qml, so they carry the resources too.
+  add_executable(gomatask_tests tests/gomatask_tests.cpp src/resources.qrc)
+  target_link_libraries(gomatask_tests PRIVATE gomatask_core Qt6::Test)
+  add_test(NAME gomatask_tests COMMAND gomatask_tests)
+  set_tests_properties(gomatask_tests PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+endif()
 
 # `cmake --install build --prefix ~/.local` puts the app in the launcher
 # before it is packaged; a package installs the same files under /usr.

@@ -1,0 +1,24 @@
+#!/bin/bash
+# Assembles the GomaBar repository from this one. Nothing is committed or pushed.
+#   bin/release-bar [folder]    default: ../gomabar
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+out="${1:-$root/../gomabar}"
+stage="$(mktemp -d)"
+trap 'rm -rf -- "$stage"' EXIT
+
+cp -r "$root/bar/." "$stage/"
+cp "$root/plugin/build-plugin" "$root/plugin/Builder.qml" "$root/LICENSE" "$stage/"
+mkdir "$stage/src" "$stage/reader"
+cp "$root/reader/main.cpp" "$stage/reader/"
+# Only what the reader is made of.
+for part in appinfo backend games gpu grouping hardware history processmodel sampler warnings watch; do
+  for file in "$root/src/$part".{cpp,h}; do
+    if [[ -f $file ]]; then cp "$file" "$stage/src/"; fi
+  done
+done
+
+mkdir -p "$out"
+rsync -a --delete --exclude .git "$stage/" "$out/"
+chmod 755 "$out"
+echo "GomaBar assembled in $out"

@@ -5,7 +5,7 @@
 
 class Backend;
 
-// `gomatask watch`: one line of JSON every two seconds, for the bar widget.
+// `gomabar watch`: one line of JSON every two seconds, for the bar widget.
 // With --apps the line also lists the busiest apps, which costs a scan of every
 // process, so the widget asks for it only while its popup is open.
 int watch(int argc, char *argv[]);

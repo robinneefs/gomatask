@@ -21,7 +21,6 @@
 #include "translator.h"
 #include "units.h"
 #include "warnings.h"
-#include "watch.h"
 
 namespace {
 
@@ -40,29 +39,11 @@ int select(int argc, char *argv[]) {
     return socket.waitForBytesWritten(500) ? 0 : 1;
 }
 
-// Stops warnings about a program, for the bar widget.
-int ignore(int argc, char *argv[]) {
-    QCoreApplication app(argc, argv);
-    const QString settings = Backend::defaultSettings();
-    warnings::Limits limits = warnings::Limits::load(settings);
-    const QString process = QString::fromLocal8Bit(argv[2]);
-    if (!limits.ignored.contains(process)) {
-        limits.ignored << process;
-        limits.save(settings);
-    }
-    return 0;
-}
-
 } // namespace
 
 int main(int argc, char *argv[]) {
-    // The bar widget's readings need no window or display.
-    if (argc > 1 && std::strcmp(argv[1], "watch") == 0)
-        return watch(argc, argv);
     if (argc == 3 && std::strcmp(argv[1], "select") == 0)
         return select(argc, argv);
-    if (argc == 3 && std::strcmp(argv[1], "ignore") == 0)
-        return ignore(argc, argv);
 
     QGuiApplication app(argc, argv);
     app.setApplicationName("gomatask");

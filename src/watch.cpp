@@ -148,7 +148,7 @@ int watch(int argc, char *argv[]) {
         if (!session.isEmpty()) {
             games::save(records, session);
             QProcess::startDetached("omarchy-notification-send",
-                {"GomaTask", QCoreApplication::translate("watch", "%1: %2 min. CPU up to %3 °C, GPU up to %4 °C.")
+                {"GomaBar", QCoreApplication::translate("watch", "%1: %2 min. CPU up to %3 °C, GPU up to %4 °C.")
                     .arg(session.value("name").toString())
                     .arg(qRound(session.value("seconds").toDouble() / 60))
                     .arg(qRound(session.value("cpuHottest").toDouble()))

@@ -105,7 +105,7 @@ Item {
         wrapMode: Text.Wrap
         opacity: 0.55
         text: !backend.recording ? qsTr("Recording is switched off in Settings.")
-            : qsTr("Nothing recorded yet. The bar widget writes a line every minute.")
+            : qsTr("Nothing recorded yet. GomaBar writes a line every minute.")
     }
 
     Flickable {

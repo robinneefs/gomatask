@@ -1,0 +1,68 @@
+#!/bin/bash
+# Builds a program from a plugin's source and installs it for the current user
+# (~/.local), so nothing needs a password except adding missing build tools,
+# which only happens when this runs in a terminal. Used by GomaTask and GomaBar.
+#
+#   build-plugin NAME SOURCE            build and install (asks to add missing tools)
+#   build-plugin NAME SOURCE --status   print one word: current, build or needs-tools
+#   build-plugin NAME SOURCE --quiet    never ask; exit 3 if tools are missing,
+#                                       4 if another build is already running
+#   build-plugin NAME SOURCE --remove   take out what was installed
+set -euo pipefail
+
+(( EUID != 0 )) || { echo "Run this as yourself, not as root." >&2; exit 1; }
+
+name=$1
+source=$(cd "$2" && pwd)
+mode=${3:-}
+prefix="$HOME/.local"
+state="$prefix/share/$name-plugin"
+build="${XDG_CACHE_HOME:-$HOME/.cache}/$name-build"
+tools=(gcc make cmake qt6-base qt6-declarative qt6-svg)
+
+version() { git -C "$source" rev-parse HEAD 2>/dev/null || jq -r .version "$source/manifest.json"; }
+missing() { pacman -T "${tools[@]}" 2>/dev/null | tr '\n' ' ' || true; }
+status() {
+  if [[ -x $prefix/bin/$name && -f $state/version && $(<"$state/version") == "$(version)" ]]; then echo current
+  elif [[ -n $(missing) ]]; then echo needs-tools
+  else echo build
+  fi
+}
+
+case $mode in
+  --status) status; exit ;;
+  --remove)
+    [[ -f $state/files ]] && xargs -d '\n' rm -f -- < "$state/files"
+    rm -rf -- "$state" "$build"
+    echo "Removed $name. Its settings and history were kept."
+    exit ;;
+esac
+
+# The shell can briefly run two copies of a service after an update.
+mkdir -p "$(dirname "$build")"
+exec 9>"$build.lock"
+if ! flock -n 9; then
+  [[ $mode == --quiet ]] && exit 4
+  flock 9
+fi
+[[ $(status) != current ]] || { echo "$name is already up to date."; exit 0; }
+
+wanted=$(missing)
+if [[ -n $wanted ]]; then
+  [[ $mode != --quiet ]] || { echo "$name needs these packages to build: $wanted" >&2; exit 3; }
+  # shellcheck disable=SC2086
+  omarchy-pkg-add $wanted
+fi
+
+echo "Building $name…"
+rm -rf -- "$build"
+mkdir -p "$build" "$state"
+{
+  cmake -S "$source" -B "$build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF &&
+  cmake --build "$build" --target "$name" -j"$(nproc)" &&
+  cmake --install "$build" --prefix "$prefix"
+} >"$build.log" 2>&1 || { tail -n 30 "$build.log" >&2; echo "The build failed; see $build.log" >&2; exit 1; }
+cp "$build/install_manifest.txt" "$state/files"
+version >"$state/version"
+rm -rf -- "$build"
+echo "Installed $name to $prefix/bin/$name"

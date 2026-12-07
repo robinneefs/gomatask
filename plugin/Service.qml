@@ -1,113 +1,15 @@
 import QtQuick
-import Quickshell
-import Quickshell.Io
-import qs.Commons as Commons
 
-// One reader for every monitor's widget. It runs `gomatask watch`, and a
-// second, costlier one for the app list while a popup is open.
+// Puts the GomaTask app on this computer. It runs nothing in the background.
 Item {
-  id: root
-
-  property var shell: null
   property var manifest: null
 
-  property var stats: ({})
-  property var history: ({})
-  property var apps: []
-  property var hogs: []
-  property int viewers: 0
-  property bool failed: false
-  readonly property int samples: 30
-  property var palette: ({})
+  function local(path) { return decodeURIComponent(Qt.resolvedUrl(path).toString().replace(/^file:\/\//, "")) }
 
-  // The shell hands plugins only a few of the theme's colors, so the rest are
-  // read from the theme itself, again whenever its main ones change.
-  FileView {
-    id: colors
-    path: Quickshell.env("HOME") + "/.local/state/omarchy/current/theme/colors.toml"
-    onLoaded: {
-      const result = {}
-      for (const line of text().split("\n")) {
-        const match = line.match(/^\s*(blue|green|magenta|cyan|yellow)\s*=\s*["']?(#[0-9a-fA-F]{6})/)
-        if (match) result[match[1]] = match[2]
-      }
-      root.palette = result
-    }
-  }
-  Connections {
-    target: Commons.Color
-    function onAccentChanged() { repaint.restart() }
-    function onBackgroundChanged() { repaint.restart() }
-  }
-  Timer { id: repaint; interval: 500; onTriggered: colors.reload() }
-
-  function parse(line) {
-    if (line.length > 20000) return null
-    try {
-      const value = JSON.parse(line)
-      return value && typeof value === "object" ? value : null
-    } catch (error) {
-      return null
-    }
-  }
-
-  function take(next) {
-    stats = next
-    const found = Array.isArray(next.warnings) ? next.warnings.slice(0, 3) : []
-    // Only when it differs, so the bar isn't rebuilt every two seconds.
-    if (JSON.stringify(found) !== JSON.stringify(hogs)) hogs = found
-    failed = false
-    const series = {
-      cpu: next.cpu,
-      gpu: next.gpu,
-      memory: next.memoryTotal ? 100 * next.memoryUsed / next.memoryTotal : 0,
-      vram: next.vramTotal ? 100 * next.vramUsed / next.vramTotal : 0,
-      gpuPower: next.gpuWatts,
-      memoryUsed: next.memoryUsed,
-      battery: next.battery,
-      cpuTemperature: next.cpuTemperature,
-      gpuTemperature: next.gpuTemperature,
-      network: (next.netDown || 0) + (next.netUp || 0),
-      disk: (next.diskRead || 0) + (next.diskWrite || 0)
-    }
-    const result = {}
-    for (const key in series) {
-      const list = (history[key] || []).slice(-(samples - 1))
-      list.push(Number(series[key]) || 0)
-      result[key] = list
-    }
-    history = result
-  }
-
-  Process {
-    id: totals
-    command: ["gomatask", "watch"]
-    running: true
-    stdout: SplitParser {
-      onRead: line => {
-        const value = root.parse(line)
-        if (value) root.take(value)
-      }
-    }
-    onExited: { root.failed = true; retry.start() }
-  }
-
-  // Not found or crashed: try again now and then, never in a tight loop.
-  Timer {
-    id: retry
-    interval: 15000
-    onTriggered: totals.running = true
-  }
-
-  Process {
-    command: ["gomatask", "watch", "--apps"]
-    running: root.viewers > 0
-    stdout: SplitParser {
-      onRead: line => {
-        const value = root.parse(line)
-        if (value && Array.isArray(value.apps)) root.apps = value.apps.slice(0, 5)
-      }
-    }
-    onRunningChanged: if (!running) root.apps = []
+  Builder {
+    program: "gomatask"
+    title: "GomaTask"
+    script: parent.local("build-plugin")
+    source: parent.local("..").replace(/\/$/, "")
   }
 }

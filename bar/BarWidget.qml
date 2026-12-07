@@ -7,7 +7,7 @@ import qs.Ui
 
 BarWidget {
   id: root
-  moduleName: "ggenie.gomatask"
+  moduleName: "ggenie.gomabar"
   implicitWidth: vertical ? barSize : content.implicitWidth + Style.space(17) + (alert.visible ? alert.width + partGap : 0)
   implicitHeight: vertical ? content.implicitHeight + Style.space(10) + (alert.visible ? alert.height + partGap : 0) : barSize
 
@@ -33,16 +33,20 @@ BarWidget {
   }
   function ignore(process) {
     hushed = hushed.concat(String(process))
-    Quickshell.execDetached(["gomatask", "ignore", String(process)])
+    Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/gomabar", "ignore", String(process)])
   }
-  // Opens the app, or points the open one, at the app being warned about.
+  // The chosen command, or GomaTask when it is installed, or else btop.
+  readonly property string taskManager: String(option("taskManager", "")).trim()
+  readonly property string launch: "if [ -n \"$1\" ]; then exec uwsm-app -- sh -c \"$1\"; fi; "
+    + "if command -v gomatask >/dev/null; then "
+    + "if [ -n \"$2\" ]; then gomatask select \"$2\"; fi; "
+    + "exec omarchy-launch-or-focus '^gomatask$' \"uwsm-app -- gomatask ${2:+--select $2}\"; fi; "
+    + "exec omarchy-launch-or-focus-tui btop"
+  // Only GomaTask can be pointed at one app; the key goes into a command
+  // line, so only a pid and start time pass.
   function showApp(key) {
-    // The key goes into a command line, so only a pid and start time pass.
-    if (!/^[0-9]+:[0-9]+$/.test(key)) { openApp(); return }
     close()
-    Quickshell.execDetached(["sh", "-c",
-      "gomatask select \"$1\"; exec omarchy-launch-or-focus '^gomatask$' \"uwsm-app -- gomatask --select $1\"",
-      "sh", key])
+    Quickshell.execDetached(["sh", "-c", launch, "sh", taskManager, /^[0-9]+:[0-9]+$/.test(key) ? key : ""])
   }
 
   property bool popupOpen: false
@@ -220,10 +224,7 @@ BarWidget {
     save(list)
   }
 
-  function openApp() {
-    close()
-    Quickshell.execDetached(["omarchy-launch-or-focus", "^gomatask$", "uwsm-app -- gomatask"])
-  }
+  function openApp() { showApp("") }
   function open() { popupOpen = true }
   function close() { popupOpen = false; customizing = false }
   function toggle() { if (popupOpen) close(); else open() }
@@ -240,7 +241,7 @@ BarWidget {
   Commons.Translations { id: catalog; directory: Qt.resolvedUrl("i18n") }
 
   IpcHandler {
-    target: "ggenie.gomatask"
+    target: "ggenie.gomabar"
     function toggle(): void { root.toggle() }
     function customize(): void { root.open(); root.customizing = true }
   }

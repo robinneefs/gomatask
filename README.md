@@ -7,20 +7,24 @@ A task manager for Omarchy, built to find what is slowing the machine down and s
 
 ## Install
 
-On Omarchy, from a copy of this repository:
+As an Omarchy plugin, which builds the app when enabled (about a minute) and adds it to the launcher:
 
 ```bash
-./install.sh
+omarchy plugin add https://github.com/robinneefs/gomatask --enable
 ```
 
-## Bar widget
+Or from a copy of this repository: `./install.sh`, and `./install.sh --remove` to take it out.
 
-`plugin/` is an Omarchy shell plugin that shows readings in the bar. Left click opens the busiest apps and lets you choose what the bar shows; right click opens GomaTask. It needs the app installed, since it reads from `gomatask watch`.
+To remove the plugin and the app:
 
 ```bash
-./install.sh            # build, install and add the widget; run again to update
-./install.sh --remove
+~/.config/omarchy/plugins/ggenie.gomatask/install.sh --remove
+omarchy plugin remove ggenie.gomatask
 ```
+
+## GomaBar
+
+[GomaBar](https://github.com/robinneefs/gomabar) is the bar widget, listed separately so it can be used with any task manager. With both installed, it opens GomaTask, records its history and watches for warnings while the app is closed.
 
 ## Tabs
 
@@ -28,7 +32,7 @@ The cards along the top are tabs. **Processes** is the list; **CPU**, **Memory**
 
 ## History, startup apps and services
 
-- **History** charts the last hour, six hours, day or week, and names the apps that were busiest at any moment. It is recorded by the bar widget, one line a minute, in `~/.local/state/gomatask`, and can be switched off or cleared in Settings.
+- **History** charts the last hour, six hours, day or week, and names the apps that were busiest at any moment. It is recorded by GomaBar, one line a minute, in `~/.local/state/gomatask`, and can be switched off or cleared in Settings.
 - **Startup** lists what starts at login with its memory, and switches autostart entries and your own services on or off. System files are never edited.
 - **Services** lists your services and the system's, with start, stop and restart. The system's ask for your password.
 - **Games:** warnings stay quiet while a game fills the screen, and a game of five minutes or more is summed up afterwards.
@@ -65,7 +69,7 @@ While the pointer is over the list, rows keep their order. The graphs cover the 
 
 ## Warnings
 
-When an app stays over a limit (25% of the CPU or 8 GB of memory for 3 minutes, all adjustable), the bar widget names it and the app shows a banner. Ignored apps are never mentioned again until removed from the list in settings. The widget does the watching while the app is closed.
+When an app stays over a limit (25% of the CPU or 8 GB of memory for 3 minutes, all adjustable), GomaBar names it and the app shows a banner. Ignored apps are never mentioned again until removed from the list in settings. GomaBar does the watching while the app is closed; without it, warnings show only while the app is open.
 
 ## Settings
 
@@ -79,3 +83,5 @@ Needs `base-devel`, `cmake`, `qt6-base`, `qt6-declarative` and `qt6-svg`, all pa
 bin/test
 cmake --install build --prefix ~/.local
 ```
+
+`bar/` and `reader/` are GomaBar. `bin/release-bar` assembles its repository in `../gomabar` from them and the shared sources; edit here, not there.

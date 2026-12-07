@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "ggenie.gomatask",
+  "name": "GomaTask",
+  "version": "0.6.0",
+  "author": "ggenie",
+  "license": "MIT",
+  "description": "A task manager that finds what is slowing your computer down and stops it. Enabling the plugin builds the app and adds it to the launcher.",
+  "kinds": ["service"],
+  "entryPoints": { "service": "plugin/Service.qml" }
+}

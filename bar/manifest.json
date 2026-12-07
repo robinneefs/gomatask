@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "id": "ggenie.gomatask",
-  "name": "GomaTask",
-  "version": "0.5.0",
+  "id": "ggenie.gomabar",
+  "name": "GomaBar",
+  "version": "0.6.0",
   "author": "ggenie",
   "license": "MIT",
-  "description": "CPU, GPU, memory and more in the bar, with the busiest apps a click away",
+  "description": "CPU, GPU, memory and more in the bar, with the busiest apps a click away. Works with any task manager.",
   "kinds": [
     "service",
     "bar-widget"
@@ -16,7 +16,7 @@
     "barWidget": "BarWidget.qml"
   },
   "barWidget": {
-    "displayName": "GomaTask",
+    "displayName": "GomaBar",
     "description": "Live system readings; click for the busiest apps",
     "category": "System",
     "defaultSection": "right",
@@ -61,6 +61,12 @@
           "roomy"
         ],
         "defaultValue": "normal"
+      },
+      {
+        "key": "taskManager",
+        "type": "string",
+        "label": "Task manager command (empty: GomaTask if installed, else btop)",
+        "defaultValue": ""
       }
     ]
   }

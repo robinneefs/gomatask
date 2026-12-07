@@ -1,8 +1,8 @@
 {
-  "broken": "No readings. Check that GomaTask is installed.",
+  "broken": "No readings yet. GomaBar may still be building.",
   "busiest": "Busiest apps",
   "reading": "Reading…",
-  "open": "Open GomaTask",
+  "open": "Open task manager",
   "customize": "Customize",
   "customize.title": "Show in the bar",
   "graph": "Graph",
