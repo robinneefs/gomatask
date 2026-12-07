@@ -1,14 +1,22 @@
 import QtQuick
 import QtQuick.Controls
 
-// The app's own icon, or its first letter where it has none.
+// The app's own icon, or its first letter on a color of its own.
 Item {
     id: root
     property string icon
     property string name
 
-    implicitWidth: 18
-    implicitHeight: 18
+    readonly property color tint: {
+        const palette = ["blue", "magenta", "green", "cyan", "yellow", "red"]
+        let sum = 0
+        for (let i = 0; i < name.length; ++i)
+            sum = (sum * 31 + name.charCodeAt(i)) % 9973
+        return theme.colors[palette[sum % palette.length]] || theme.accent
+    }
+
+    implicitWidth: 20
+    implicitHeight: 20
 
     Image {
         id: image
@@ -20,15 +28,16 @@ Item {
     Rectangle {
         anchors.fill: parent
         visible: image.status !== Image.Ready || image.implicitWidth === 0
-        radius: Math.min(4, theme.radius)
-        color: theme.colors.lighter_background || theme.colors.selection || "#444444"
+        radius: Math.min(5, theme.radius)
+        color: Qt.alpha(root.tint, 0.18)
 
         Label {
             anchors.centerIn: parent
             textFormat: Text.PlainText
             text: root.name.charAt(0).toUpperCase()
+            color: root.tint
             font.pixelSize: Math.round(root.height * 0.6)
-            opacity: 0.8
+            font.bold: true
         }
     }
 }

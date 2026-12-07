@@ -26,7 +26,7 @@ A task manager for Omarchy, built to find what is slowing the machine down and s
 - **Disk** shows `—` for processes of other users, which can't be read, and those can't be ended either.
 - Network is shown for the whole machine only.
 
-While the pointer is over the list, rows keep their order.
+While the pointer is over the list, rows keep their order. The graphs cover the last two minutes. Click the CPU, memory, GPU or disk tile to sort by it.
 
 ## Build
 

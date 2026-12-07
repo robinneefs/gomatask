@@ -22,14 +22,26 @@ Rectangle {
         visible: pane.has
 
         RowLayout {
-            spacing: 10
-            AppIcon { implicitWidth: 28; implicitHeight: 28; icon: pane.info.icon || ""; name: pane.info.name || "" }
-            Label {
-                Layout.fillWidth: true
-                textFormat: Text.PlainText
-                text: pane.info.name || ""
-                font.pixelSize: 17
-                elide: Text.ElideRight
+            spacing: 12
+            AppIcon { implicitWidth: 40; implicitHeight: 40; icon: pane.info.icon || ""; name: pane.info.name || "" }
+            ColumnLayout {
+                spacing: 2
+                Label {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: pane.info.name || ""
+                    font.pixelSize: 18
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+                Label {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: pane.has ? "PID " + pane.info.pid + " · " + pane.info.user : ""
+                    font.pixelSize: 11
+                    opacity: 0.55
+                    elide: Text.ElideRight
+                }
             }
         }
         Label {
@@ -37,40 +49,65 @@ Rectangle {
             textFormat: Text.PlainText
             text: pane.info.command || ""
             font.pixelSize: 11
-            opacity: 0.6
+            opacity: 0.45
             wrapMode: Text.WrapAnywhere
             maximumLineCount: 2
             elide: Text.ElideRight
         }
-        Label { text: qsTr("CPU, last 5 minutes"); font.pixelSize: 11; opacity: 0.6; Layout.topMargin: 4 }
+        RowLayout {
+            Layout.topMargin: 6
+            Label { text: qsTr("CPU, last 2 minutes"); font.pixelSize: 11; opacity: 0.55; Layout.fillWidth: true }
+            Label {
+                text: pane.has ? pane.format.percent(pane.info.history[pane.info.history.length - 1] || 0) : ""
+                font.pixelSize: 11
+                color: theme.accent
+            }
+        }
         Graph {
             Layout.fillWidth: true
-            Layout.preferredHeight: 56
+            Layout.preferredHeight: 60
             values: pane.info.history || []
             // A quiet app still shows its shape.
             maximum: Math.max(5, Math.max(0, ...(pane.info.history || [])) * 1.2)
             color: theme.accent
         }
-        Repeater {
-            model: pane.has ? [
-                { key: "PID", value: String(pane.info.pid) },
-                { key: qsTr("User"), value: pane.info.user },
-                { key: qsTr("Running for"), value: pane.format.duration(pane.info.running) },
-                { key: qsTr("Threads"), value: String(pane.info.threads) },
-                { key: qsTr("Memory"), value: pane.format.bytes(pane.info.memory) },
-                { key: "VRAM", value: pane.info.vram > 0 ? pane.format.bytes(pane.info.vram) : "—" }
-            ] : []
-            delegate: RowLayout {
-                required property var modelData
-                Label { text: modelData.key; opacity: 0.6; Layout.fillWidth: true }
-                Label { textFormat: Text.PlainText; text: modelData.value }
+        GridLayout {
+            Layout.topMargin: 6
+            columns: 2
+            rowSpacing: 6
+            columnSpacing: 6
+            uniformCellWidths: true
+
+            Repeater {
+                model: pane.has ? [
+                    { key: qsTr("Memory"), value: pane.format.bytes(pane.info.memory) },
+                    { key: "VRAM", value: pane.info.vram > 0 ? pane.format.bytes(pane.info.vram) : "—" },
+                    { key: qsTr("Running for"), value: pane.format.duration(pane.info.running) },
+                    { key: qsTr("Threads"), value: String(pane.info.threads) }
+                ] : []
+                delegate: Rectangle {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    implicitHeight: 50
+                    radius: Math.min(5, theme.radius)
+                    color: Qt.alpha(theme.foreground, 0.045)
+
+                    Column {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 3
+                        Label { text: modelData.key; font.pixelSize: 10; opacity: 0.55 }
+                        Label { textFormat: Text.PlainText; text: modelData.value; font.pixelSize: 14 }
+                    }
+                }
             }
         }
         Label {
             text: qsTr("%Ln processes", "", pane.has ? pane.info.children.length : 0)
             font.pixelSize: 11
-            opacity: 0.6
-            Layout.topMargin: 4
+            opacity: 0.55
+            Layout.topMargin: 8
         }
         ListView {
             id: members
@@ -82,7 +119,7 @@ Rectangle {
             boundsBehavior: Flickable.StopAtBounds
             // A count, not the list, so a refresh doesn't scroll back to the top.
             model: pane.has ? pane.info.children.length : 0
-            ScrollBar.vertical: ScrollBar { policy: members.contentHeight > members.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+            ScrollBar.vertical: ThinScrollBar {}
             delegate: Item {
                 id: child
                 required property int index

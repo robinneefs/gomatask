@@ -6,7 +6,7 @@ import QtQuick.Layouts
 ApplicationWindow {
     id: win
     width: 1280
-    height: 800
+    height: 820
     minimumWidth: 720
     minimumHeight: 520
     visible: true
@@ -21,7 +21,7 @@ ApplicationWindow {
     Material.foreground: theme.foreground
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
-    readonly property color line: theme.colors.lighter_background || theme.colors.selection || "#333333"
+    readonly property color line: Qt.alpha(theme.foreground, 0.09)
     readonly property bool wide: width >= 1000
     readonly property bool typing: search.activeFocus
     readonly property bool asking: confirm.visible
@@ -29,7 +29,7 @@ ApplicationWindow {
     readonly property var history: backend.history
 
     // Column widths, shared by the heading and the rows.
-    readonly property int cpuWidth: 140
+    readonly property int cpuWidth: 150
     readonly property int memoryWidth: 90
     readonly property int gpuWidth: 60
     readonly property int diskWidth: width >= 860 ? 100 : 0
@@ -120,23 +120,30 @@ ApplicationWindow {
             // Search, which kind of thing to list, and pause.
             RowLayout {
                 Layout.fillWidth: true
-                Layout.margins: 10
-                Layout.leftMargin: 12
-                Layout.rightMargin: 12
+                Layout.margins: 12
                 spacing: 8
 
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: 34
-                    radius: Math.min(4, theme.radius)
+                    implicitHeight: 36
+                    radius: Math.min(5, theme.radius)
                     color: theme.colors.darker_background || Qt.darker(theme.background, 1.3)
                     border.color: search.activeFocus ? theme.accent : win.line
 
+                    Label {
+                        id: glass
+                        anchors.left: parent.left
+                        anchors.leftMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "\uf002"
+                        color: search.activeFocus ? theme.accent : theme.foreground
+                        opacity: search.activeFocus ? 1 : 0.45
+                    }
                     TextInput {
                         id: search
                         objectName: "search"
                         anchors.fill: parent
-                        anchors.leftMargin: 12
+                        anchors.leftMargin: 36
                         anchors.rightMargin: 12
                         verticalAlignment: TextInput.AlignVCenter
                         color: theme.foreground
@@ -150,11 +157,12 @@ ApplicationWindow {
                         anchors.fill: search
                         verticalAlignment: Text.AlignVCenter
                         visible: search.text === ""
-                        text: qsTr("Filter by name, PID or command   /")
-                        opacity: 0.5
+                        text: qsTr("Filter by name, PID or command")
+                        opacity: 0.45
                     }
                 }
                 Row {
+                    spacing: 2
                     Repeater {
                         model: [
                             { key: "all", label: qsTr("All") },
@@ -163,18 +171,19 @@ ApplicationWindow {
                         ]
                         delegate: ActionButton {
                             required property var modelData
+                            implicitHeight: 36
                             text: modelData.label
-                            radius: 0
-                            color: backend.view === modelData.key ? Qt.alpha(theme.accent, 0.25) : win.line
+                            checked: backend.view === modelData.key
                             onClicked: backend.view = modelData.key
                         }
                     }
                 }
                 ActionButton {
-                    implicitWidth: 150
-                    text: backend.paused ? qsTr("Paused") : qsTr("Pause")
+                    implicitWidth: 144
+                    implicitHeight: 36
+                    text: backend.paused ? "\uf04b  " + qsTr("Paused") : "\uf04c  " + qsTr("Pause")
                     keys: "Space"
-                    color: backend.paused ? Qt.alpha(theme.colors.yellow || theme.accent, 0.3) : win.line
+                    checked: backend.paused
                     onClicked: backend.paused = !backend.paused
                 }
             }
@@ -189,40 +198,49 @@ ApplicationWindow {
 
                 Tile {
                     title: "CPU"
+                    sortKey: "cpu"
                     tint: theme.colors.blue || theme.accent
-                    value: fmt.number(win.stats.cpu, 0) + "%"
+                    value: fmt.number(win.stats.cpu, 0)
+                    unit: "%"
                     detail: [win.stats.cpuTemperature >= 0 ? fmt.number(win.stats.cpuTemperature, 0) + " °C" : "",
                              win.stats.cpuGHz >= 0 ? fmt.number(win.stats.cpuGHz, 1) + " GHz" : ""].filter(s => s).join(" · ")
                     values: win.history.cpu || []
                 }
                 Tile {
                     title: qsTr("MEMORY")
+                    sortKey: "memory"
                     tint: theme.colors.magenta || theme.accent
-                    value: fmt.number(win.stats.memoryTotal ? 100 * win.stats.memoryUsed / win.stats.memoryTotal : 0, 0) + "%"
+                    value: fmt.number(win.stats.memoryTotal ? 100 * win.stats.memoryUsed / win.stats.memoryTotal : 0, 0)
+                    unit: "%"
                     detail: fmt.number((win.stats.memoryUsed || 0) / 1073741824, 1) + " / " + fmt.bytes(win.stats.memoryTotal)
                     values: win.history.memory || []
                 }
                 Tile {
                     title: "GPU"
+                    sortKey: "gpu"
                     tint: theme.colors.green || theme.accent
-                    value: win.stats.hasGpu ? fmt.number(win.stats.gpu, 0) + "%" : "—"
+                    value: win.stats.hasGpu ? fmt.number(win.stats.gpu, 0) : "—"
+                    unit: win.stats.hasGpu ? "%" : ""
                     detail: win.stats.hasGpu ? fmt.number(win.stats.gpuTemperature, 0) + " °C · " + fmt.bytes(win.stats.vramUsed)
                                              : qsTr("No NVIDIA readings")
                     values: win.history.gpu || []
                 }
                 Tile {
                     title: qsTr("DISK")
+                    sortKey: "disk"
+                    unit: "MB/s"
                     tint: theme.colors.yellow || theme.accent
                     value: fmt.number(((win.stats.diskRead || 0) + (win.stats.diskWrite || 0)) / 1048576, 1)
-                    detail: qsTr("MB/s · %1% full").arg(fmt.number(win.stats.diskFull, 0))
+                    detail: qsTr("%1% full").arg(fmt.number(win.stats.diskFull, 0))
                     values: win.history.disk || []
                     maximum: Math.max(5242880, ...(win.history.disk || []))
                 }
                 Tile {
                     title: qsTr("NETWORK")
+                    unit: "MB/s"
                     tint: theme.colors.cyan || theme.accent
                     value: fmt.number((win.stats.netDown || 0) / 1048576, 1)
-                    detail: qsTr("MB/s down · %1 up").arg(fmt.number((win.stats.netUp || 0) / 1048576, 1))
+                    detail: qsTr("down · %1 up").arg(fmt.number((win.stats.netUp || 0) / 1048576, 1))
                     values: win.history.network || []
                     maximum: Math.max(1048576, ...(win.history.network || []))
                 }
@@ -242,10 +260,10 @@ ApplicationWindow {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.leftMargin: 12
-                        Layout.rightMargin: 16
-                        Layout.preferredHeight: 30
-                        Layout.maximumHeight: 30
+                        Layout.leftMargin: 18
+                        Layout.rightMargin: 22
+                        Layout.preferredHeight: 32
+                        Layout.maximumHeight: 32
                         spacing: 12
 
                         Heading { key: "name"; title: qsTr("Name"); Layout.fillWidth: true; horizontalAlignment: Text.AlignLeft }
@@ -265,13 +283,18 @@ ApplicationWindow {
                         focus: true
                         boundsBehavior: Flickable.StopAtBounds
                         model: backend.processes
+                        topMargin: 4
+                        bottomMargin: 4
+                        // Rows glide to their new place when the order changes.
+                        move: Transition { NumberAnimation { property: "y"; duration: 180; easing.type: Easing.OutCubic } }
+                        moveDisplaced: move
 
                         function reveal() { positionViewAtIndex(backend.selectedIndex(), ListView.Contain) }
 
                         HoverHandler { onHoveredChanged: backend.holdOrder = hovered }
-                        ScrollBar.vertical: ScrollBar { policy: list.contentHeight > list.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                        ScrollBar.vertical: ThinScrollBar {}
 
-                        delegate: Rectangle {
+                        delegate: Item {
                             id: row
                             required property string rowId
                             required property string name
@@ -283,23 +306,41 @@ ApplicationWindow {
                             required property int processes
                             required property bool suspended
                             readonly property bool current: backend.selectedId === rowId
+                            readonly property color hot: row.cpu > 50 ? (theme.colors.red || theme.accent) : theme.accent
 
                             width: ListView.view.width
-                            height: 30
-                            color: current ? Qt.alpha(theme.accent, 0.2) : over.hovered ? Qt.alpha(theme.foreground, 0.05) : "transparent"
+                            height: 36
 
                             HoverHandler { id: over }
                             TapHandler { onTapped: { backend.selectedId = row.rowId; list.forceActiveFocus() } }
 
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.leftMargin: 6
+                                anchors.rightMargin: 10
+                                anchors.topMargin: 1
+                                anchors.bottomMargin: 1
+                                radius: Math.min(5, theme.radius)
+                                color: row.current ? Qt.alpha(theme.accent, 0.14)
+                                     : over.hovered ? Qt.alpha(theme.foreground, 0.05) : "transparent"
+                                Rectangle {
+                                    anchors.left: parent.left
+                                    width: 3
+                                    height: parent.height
+                                    visible: row.current
+                                    color: theme.accent
+                                }
+                            }
+
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 16
+                                anchors.leftMargin: 18
+                                anchors.rightMargin: 22
                                 spacing: 12
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 10
+                                    spacing: 11
                                     AppIcon { icon: row.icon; name: row.name }
                                     Label {
                                         // Rounded up, or a fraction of a pixel cuts the name off.
@@ -309,7 +350,7 @@ ApplicationWindow {
                                         text: row.name
                                         elide: Text.ElideRight
                                     }
-                                    Label { visible: row.processes > 1; text: "×" + row.processes; opacity: 0.45 }
+                                    Label { visible: row.processes > 1; text: row.processes; font.pixelSize: 11; opacity: 0.4 }
                                     Label {
                                         visible: row.suspended
                                         text: qsTr("suspended")
@@ -321,34 +362,44 @@ ApplicationWindow {
                                 RowLayout {
                                     Layout.preferredWidth: win.cpuWidth
                                     Layout.maximumWidth: win.cpuWidth
-                                    spacing: 8
+                                    spacing: 10
                                     Item { Layout.fillWidth: true }
                                     Rectangle {
-                                        implicitWidth: 52
-                                        implicitHeight: 6
-                                        color: win.line
+                                        implicitWidth: 64
+                                        implicitHeight: 4
+                                        radius: 2
+                                        color: Qt.alpha(theme.foreground, 0.07)
                                         Rectangle {
                                             anchors.left: parent.left
                                             height: parent.height
-                                            width: parent.width * Math.min(1, row.cpu / 100)
-                                            color: row.cpu > 50 ? (theme.colors.red || theme.accent) : theme.accent
+                                            radius: 2
+                                            // Anything above nothing shows at least a dot.
+                                            width: row.cpu < 0.05 ? 0 : Math.max(4, parent.width * Math.min(1, row.cpu / 100))
+                                            color: row.hot
+                                            Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
                                         }
                                     }
-                                    Label { Layout.preferredWidth: 52; horizontalAlignment: Text.AlignRight; text: fmt.percent(row.cpu) }
+                                    Label {
+                                        Layout.preferredWidth: 52
+                                        horizontalAlignment: Text.AlignRight
+                                        text: fmt.percent(row.cpu)
+                                        color: row.cpu > 50 ? row.hot : theme.foreground
+                                        opacity: row.cpu < 0.05 ? 0.3 : 1
+                                    }
                                 }
                                 Label { Layout.preferredWidth: win.memoryWidth; horizontalAlignment: Text.AlignRight; text: fmt.bytes(row.memory) }
                                 Label {
                                     Layout.preferredWidth: win.gpuWidth
                                     horizontalAlignment: Text.AlignRight
-                                    text: fmt.number(row.gpu, 0) + "%"
-                                    opacity: row.gpu > 0 ? 1 : 0.45
+                                    text: row.gpu >= 0.5 ? fmt.number(row.gpu, 0) + "%" : "·"
+                                    opacity: row.gpu >= 0.5 ? 1 : 0.25
                                 }
                                 Label {
                                     Layout.preferredWidth: win.diskWidth
                                     visible: win.diskWidth > 0
                                     horizontalAlignment: Text.AlignRight
-                                    text: row.disk < 0 ? "—" : fmt.rate(row.disk)
-                                    opacity: row.disk > 104857 ? 1 : 0.45
+                                    text: row.disk >= 52429 ? fmt.rate(row.disk) : row.disk < 0 ? "—" : "·"
+                                    opacity: row.disk >= 52429 ? 1 : 0.25
                                 }
                             }
                         }
@@ -370,6 +421,39 @@ ApplicationWindow {
                     Layout.fillHeight: true
                     format: fmt
                     onAct: (action, pid) => win.act(action, pid)
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: win.line }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: 18
+                Layout.rightMargin: 14
+                Layout.preferredHeight: 28
+                Layout.maximumHeight: 28
+                spacing: 18
+
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("%Ln items", "", backend.processes.count) + "  ·  " + qsTr("up %1").arg(fmt.duration(win.stats.uptime))
+                    font.pixelSize: 11
+                    opacity: 0.45
+                    elide: Text.ElideRight
+                }
+                Repeater {
+                    model: [
+                        { keys: "/", action: qsTr("Filter") },
+                        { keys: "↑↓", action: qsTr("Select") },
+                        { keys: "Del", action: qsTr("End") },
+                        { keys: "?", action: qsTr("Shortcuts") }
+                    ]
+                    delegate: Row {
+                        required property var modelData
+                        visible: win.width >= 860
+                        spacing: 6
+                        Label { text: modelData.keys; font.pixelSize: 11; color: theme.accent }
+                        Label { text: modelData.action; font.pixelSize: 11; opacity: 0.5 }
+                    }
                 }
             }
         }
@@ -436,6 +520,7 @@ ApplicationWindow {
                 ActionButton { text: qsTr("Cancel"); keys: "Esc"; onClicked: confirm.close() }
                 ActionButton {
                     danger: true
+                    solid: true
                     keys: "Enter"
                     text: confirm.action === "kill" ? qsTr("Force kill")
                         : confirm.action === "suspend" ? qsTr("Suspend") : qsTr("End")

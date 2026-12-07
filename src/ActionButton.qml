@@ -1,21 +1,32 @@
 import QtQuick
 import QtQuick.Controls
 
-// A flat button with its key shown at the far end.
+// A quiet button with its key at the far end. A dangerous one is only tinted
+// until the pointer is on it, or solid where it is the answer to a question.
 Rectangle {
     id: button
     property string text
     property string keys
     property bool danger: false
+    property bool solid: false
+    property bool checked: false
     signal clicked()
 
-    readonly property color ink: danger ? (theme.colors.darker_background || theme.background) : theme.foreground
+    readonly property color red: theme.colors.red || "#f38ba8"
+    readonly property bool filled: danger && (solid || area.containsMouse)
+    readonly property color ink: filled ? (theme.colors.darker_background || theme.background)
+                                 : danger ? red : checked ? theme.accent : theme.foreground
 
     implicitHeight: 34
-    implicitWidth: label.implicitWidth + hint.implicitWidth + (keys ? 40 : 28)
-    radius: Math.min(4, theme.radius)
-    opacity: enabled ? 1 : 0.4
-    color: danger ? (theme.colors.red || "#f38ba8") : (theme.colors.lighter_background || theme.colors.selection || "#333333")
+    implicitWidth: label.implicitWidth + (keys ? hint.width + 40 : 28)
+    radius: Math.min(5, theme.radius)
+    opacity: enabled ? 1 : 0.35
+    color: filled ? red
+         : danger ? Qt.alpha(red, 0.1)
+         : checked ? Qt.alpha(theme.accent, 0.16)
+         : Qt.alpha(theme.foreground, area.pressed ? 0.14 : area.containsMouse ? 0.11 : 0.06)
+    border.color: danger ? Qt.alpha(red, 0.35) : checked ? Qt.alpha(theme.accent, 0.4) : "transparent"
+    Behavior on color { ColorAnimation { duration: 120 } }
 
     Label {
         id: label
@@ -26,25 +37,32 @@ Rectangle {
         color: button.ink
         font.bold: button.danger
     }
-    Label {
+    Rectangle {
         id: hint
         anchors.right: parent.right
-        anchors.rightMargin: 14
+        anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
-        text: button.keys
-        color: button.ink
-        opacity: 0.6
-    }
-    Rectangle {
-        anchors.fill: parent
-        radius: button.radius
-        color: theme.foreground
-        opacity: area.pressed ? 0.2 : area.containsMouse ? 0.1 : 0
+        visible: button.keys !== ""
+        width: key.implicitWidth + 12
+        height: 20
+        radius: Math.min(4, theme.radius)
+        color: "transparent"
+        border.color: Qt.alpha(button.ink, 0.22)
+
+        Label {
+            id: key
+            anchors.centerIn: parent
+            text: button.keys
+            color: button.ink
+            opacity: 0.6
+            font.pixelSize: 11
+        }
     }
     MouseArea {
         id: area
         anchors.fill: parent
         hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         onClicked: button.clicked()
     }
 }

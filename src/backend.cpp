@@ -17,7 +17,7 @@
 
 namespace {
 
-constexpr int kHistory = 150; // five minutes at one sample every two seconds
+constexpr int kHistory = 60; // two minutes at one sample every two seconds
 
 void push(QVariantList &list, double value) {
     list << value;
