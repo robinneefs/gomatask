@@ -45,6 +45,7 @@ public:
         QString nvidiaSmi = "nvidia-smi";
         QString hyprctl = "hyprctl";
         QString pkexec = "pkexec"; // for processes of other users
+        bool sysfsGpu = true;      // read AMD and Intel cards when nvidia-smi can't
         int interval = 2000; // 0: sample only when refresh() is called
         QString settings = defaultSettings(); // empty: nothing is remembered
         QString shared = warnings::sharedFile(); // what the background reader found
@@ -131,6 +132,7 @@ private:
     void rebuild();
     void show();
     void queryTools();
+    void readOtherGpu(double seconds);
     void setError(const QString &error);
     void sendAsAdministrator(const QStringList &pids, const char *signal, const QString &name);
     void setLimits(const warnings::Limits &limits);
@@ -163,6 +165,9 @@ private:
     QProcess m_gpuQuery;
     QProcess m_gpuMonitor;
     QProcess m_windowQuery;
+    bool m_nvidia = true;
+    QHash<int, quint64> m_gpuTime; // per process, without NVIDIA
+    QElapsedTimer m_gpuSince;
 
     QString m_selected;
     bool m_picked = false; // until then the selection follows the top row

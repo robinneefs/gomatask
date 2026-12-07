@@ -232,8 +232,9 @@ ApplicationWindow {
                     tint: theme.colors.green || theme.accent
                     value: win.stats.hasGpu ? fmt.number(win.stats.gpu, 0) : "—"
                     unit: win.stats.hasGpu ? "%" : ""
-                    detail: win.stats.hasGpu ? fmt.number(win.stats.gpuTemperature, 0) + " °C · " + fmt.bytes(win.stats.vramUsed)
-                                             : qsTr("No NVIDIA readings")
+                    detail: !win.stats.hasGpu ? qsTr("No graphics readings")
+                        : [win.stats.gpuTemperature >= 0 ? fmt.number(win.stats.gpuTemperature, 0) + " °C" : "",
+                           win.stats.vramTotal > 0 ? fmt.bytes(win.stats.vramUsed) : ""].filter(s => s).join(" · ")
                     values: win.history.gpu || []
                 }
                 Tile {

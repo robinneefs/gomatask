@@ -136,6 +136,17 @@ Item {
                     Fact { name: qsTr("Fastest core"); value: view.stats.cpuGHz >= 0 ? view.format.number(view.stats.cpuGHz, 2) + " GHz" : "—" }
                     Fact { name: qsTr("Threads"); value: String(processor.threads.length) }
                     Fact { name: qsTr("Load average"); value: view.hardware.load || "—" }
+                    // Laptops only.
+                    Fact {
+                        visible: view.stats.battery !== undefined
+                        name: qsTr("Battery")
+                        value: view.format.number(view.stats.battery, 0) + "% · " + (view.stats.batteryStatus || "")
+                    }
+                    Fact {
+                        visible: view.stats.batteryWatts > 0
+                        name: view.stats.batteryStatus === "Charging" ? qsTr("Charging at") : qsTr("Drawing")
+                        value: view.format.number(view.stats.batteryWatts, 1) + " W"
+                    }
                 }
             }
 
@@ -242,7 +253,7 @@ Item {
         id: gpu
         ColumnLayout {
             spacing: view.gap
-            Label { visible: !view.stats.hasGpu; text: qsTr("No NVIDIA readings"); opacity: 0.5 }
+            Label { visible: !view.stats.hasGpu; text: qsTr("No graphics readings"); opacity: 0.5 }
 
             GridLayout {
                 visible: view.stats.hasGpu === true
@@ -253,6 +264,7 @@ Item {
                 uniformCellWidths: true
                 Chart { title: qsTr("USAGE"); note: view.format.number(view.stats.gpu, 0) + "%"; tint: view.green; values: view.history.gpu || [] }
                 Chart {
+                    visible: view.stats.vramTotal > 0
                     title: qsTr("VIDEO MEMORY")
                     note: view.format.bytes(view.stats.vramUsed) + " / " + view.format.bytes(view.stats.vramTotal)
                     tint: view.green
@@ -260,13 +272,14 @@ Item {
                     maximum: view.stats.vramTotal || 100
                 }
                 Chart {
+                    visible: view.stats.gpuWatts >= 0
                     title: qsTr("POWER")
                     note: view.format.number(view.stats.gpuWatts, 0) + (view.stats.gpuWattsLimit > 0 ? " / " + view.format.number(view.stats.gpuWattsLimit, 0) : "") + " W"
                     tint: view.yellow
                     values: view.past("watts")
                     maximum: view.stats.gpuWattsLimit > 0 ? view.stats.gpuWattsLimit : view.peak(view.past("watts"), 100)
                 }
-                Chart { title: qsTr("TEMPERATURE"); note: view.format.number(view.stats.gpuTemperature, 0) + " °C"; tint: theme.colors.red || theme.accent; values: view.past("gpuTemperature") }
+                Chart { visible: view.stats.gpuTemperature >= 0; title: qsTr("TEMPERATURE"); note: view.format.number(view.stats.gpuTemperature, 0) + " °C"; tint: theme.colors.red || theme.accent; values: view.past("gpuTemperature") }
             }
             RowLayout {
                 visible: view.stats.hasGpu === true

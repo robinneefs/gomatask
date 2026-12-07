@@ -31,5 +31,6 @@
   "warning.cpu": "%1 CPU for %2 min",
   "warning.memory": "%1 memory for %2 min",
   "show": "Show",
-  "ignore": "Ignore"
+  "ignore": "Ignore",
+  "reading.battery": "Charge"
 }

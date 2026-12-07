@@ -17,6 +17,7 @@
 
 #include "backend.h"
 #include "games.h"
+#include "gpu.h"
 #include "history.h"
 #include "sampler.h"
 #include "warnings.h"
@@ -91,7 +92,16 @@ int watch(int argc, char *argv[]) {
         while (monitor.canReadLine())
             gpu = parseGpu(monitor.readLine());
     });
-    QObject::connect(&monitor, &QProcess::finished, &app, [&] { gpu.clear(); });
+    // Without NVIDIA's tool, AMD and Intel cards are read from /sys.
+    bool nvidia = true;
+    QObject::connect(&monitor, &QProcess::finished, &app, [&] {
+        gpu.clear();
+        nvidia = false;
+    });
+    QObject::connect(&monitor, &QProcess::errorOccurred, &app, [&](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart)
+            nvidia = false;
+    });
     monitor.start("nvidia-smi", {"--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw",
                                  "--format=csv,noheader,nounits", "-l", "2"});
 
@@ -112,13 +122,15 @@ int watch(int argc, char *argv[]) {
             scanned.start();
         const QVector<Proc> all = processes.sample(seconds).processes;
         const warnings::Limits limits = warnings::Limits::load(settings);
-        const QVector<warnings::Usage> apps = warnings::usage(all, names);
-        hogs = tracker.update(apps, seconds, limits);
-
         QProcess clients;
         clients.start("hyprctl", {"clients", "-j"});
-        const games::State game = clients.waitForFinished(1000)
-            ? games::detect(clients.readAllStandardOutput(), all) : games::State();
+        const QByteArray open = clients.waitForFinished(1000) ? clients.readAllStandardOutput() : QByteArray();
+        QHash<int, QString> windows;
+        for (const QJsonValue &client : QJsonDocument::fromJson(open).array())
+            windows.insert(client["pid"].toInt(), client["class"].toString());
+        const QVector<warnings::Usage> apps = warnings::usage(all, names, windows);
+        hogs = tracker.update(apps, seconds, limits);
+        const games::State game = games::detect(open, all);
         if (game.fullscreen && limits.quietGames)
             hogs.clear();
         warnings::write(warnings::sharedFile(), hogs);
@@ -155,11 +167,14 @@ int watch(int argc, char *argv[]) {
     since.start();
     auto read = [&] {
         const Totals t = sampler.sample(since.restart() / 1000.0, false).totals;
+        if (!nvidia)
+            gpu = sensors::gpu();
         QVariantMap stats{{"cpu", t.cpu}, {"cpuTemperature", t.cpuTemperature},
                           {"memoryUsed", double(t.memoryUsed)}, {"memoryTotal", double(t.memoryTotal)},
                           {"diskRead", t.diskRead}, {"diskWrite", t.diskWrite},
                           {"netDown", t.netDown}, {"netUp", t.netUp}, {"hasGpu", !gpu.isEmpty()}};
         stats.insert(gpu);
+        stats.insert(sensors::battery());
         // Read every time, so ignoring an app takes effect at once.
         stats.insert("warnings", warnings::wanted(hogs, warnings::Limits::load(settings)));
         print(watchLine(stats));

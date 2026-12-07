@@ -84,7 +84,7 @@ QVariantList Tracker::update(const QVector<Usage> &apps, double seconds, const L
     return wanted(cpu + memory, limits);
 }
 
-QVector<Usage> usage(const QVector<Proc> &processes, const AppInfo &apps) {
+QVector<Usage> usage(const QVector<Proc> &processes, const AppInfo &apps, const QHash<int, QString> &windows) {
     QVector<Usage> result;
     for (const Group &g : group(processes)) {
         const Proc &root = processes[g.root];
@@ -92,6 +92,13 @@ QVector<Usage> usage(const QVector<Proc> &processes, const AppInfo &apps) {
         app.key = QString::number(root.pid) + ':' + QString::number(root.started);
         app.process = root.name;
         app.name = apps.title(root.name);
+        for (int i : g.members) {
+            const QString windowClass = windows.value(processes[i].pid);
+            if (apps.find(root.name).name.isEmpty() && !windowClass.isEmpty() && !apps.find(windowClass).name.isEmpty()) {
+                app.name = apps.find(windowClass).name;
+                break;
+            }
+        }
         for (int i : g.members) {
             app.cpu += processes[i].cpu;
             app.memory += processes[i].memory;

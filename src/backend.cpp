@@ -17,6 +17,7 @@
 #include <unistd.h>
 
 #include "games.h"
+#include "gpu.h"
 #include "grouping.h"
 #include "watch.h"
 
@@ -61,6 +62,11 @@ Backend::Backend(const Options &options, QObject *parent)
     connect(&m_gpuQuery, &QProcess::finished, this, [this] {
         const QByteArray line = m_gpuQuery.readAllStandardOutput().split('\n').value(0);
         m_gpu = m_gpuQuery.exitCode() == 0 ? parseGpu(line) : QVariantMap();
+        m_nvidia = !m_gpu.isEmpty();
+    });
+    connect(&m_gpuQuery, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart)
+            m_nvidia = false;
     });
     connect(&m_gpuMonitor, &QProcess::finished, this, [this] {
         m_gpuProcesses = parsePmon(m_gpuMonitor.readAllStandardOutput());
@@ -97,11 +103,13 @@ void Backend::queryTools() {
         if (!program.isEmpty() && process.state() == QProcess::NotRunning)
             process.start(program, arguments);
     };
-    start(m_gpuQuery, m_options.nvidiaSmi,
+    if (m_nvidia)
+        start(m_gpuQuery, m_options.nvidiaSmi,
           {"--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw,"
            "power.limit,fan.speed,clocks.gr,clocks.mem,utilization.encoder,utilization.decoder,name",
            "--format=csv,noheader,nounits"});
-    start(m_gpuMonitor, m_options.nvidiaSmi, {"pmon", "-c", "1", "-s", "um"});
+    if (m_nvidia)
+        start(m_gpuMonitor, m_options.nvidiaSmi, {"pmon", "-c", "1", "-s", "um"});
     start(m_windowQuery, m_options.hyprctl, {"clients", "-j"});
 }
 
@@ -148,8 +156,38 @@ void Backend::refresh() {
     });
 }
 
+// AMD and Intel: the card from /sys, and who uses it from each process's open
+// files. Other users' files can't be read, so only your own apps show.
+void Backend::readOtherGpu(double seconds) {
+    m_gpu = sensors::gpu(m_options.sys);
+    m_gpuProcesses.clear();
+    if (m_gpu.isEmpty())
+        return;
+    QHash<int, quint64> times;
+    double total = 0;
+    for (const Proc &p : std::as_const(m_snapshot.processes)) {
+        if (p.uid != getuid())
+            continue;
+        const sensors::Use use = sensors::process(p.pid, m_options.proc);
+        if (!use.nanoseconds && !use.memory)
+            continue;
+        times.insert(p.pid, use.nanoseconds);
+        double share = 0;
+        if (seconds > 0 && m_gpuTime.contains(p.pid) && use.nanoseconds >= m_gpuTime.value(p.pid))
+            share = std::min(100.0, (use.nanoseconds - m_gpuTime.value(p.pid)) / (seconds * 1e7));
+        total += share;
+        m_gpuProcesses.insert(p.pid, {share, use.memory});
+    }
+    m_gpuTime = times;
+    // Where the driver doesn't say how busy the card is, its users add up to it.
+    if (m_gpu.value("gpu").toDouble() < 0)
+        m_gpu.insert("gpu", std::min(100.0, total));
+}
+
 void Backend::apply(const Snapshot &snapshot) {
     m_snapshot = snapshot;
+    if (!m_nvidia && m_options.sysfsGpu)
+        readOtherGpu(m_gpuSince.isValid() ? m_gpuSince.restart() / 1000.0 : (m_gpuSince.start(), 0));
     rebuild();
     watchForHogs();
 
@@ -162,6 +200,8 @@ void Backend::apply(const Snapshot &snapshot) {
                {"netDown", t.netDown}, {"netUp", t.netUp}, {"uptime", t.uptime},
                {"hasGpu", !m_gpu.isEmpty()}};
     m_stats.insert(m_gpu);
+    if (m_options.sysfsGpu)
+        m_stats.insert(sensors::battery(m_options.sys));
     // For the Processes tab, whatever the list is filtered to.
     int windows = 0;
     const Row *busiest = nullptr;

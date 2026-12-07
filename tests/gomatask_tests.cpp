@@ -20,6 +20,7 @@
 #include "grouping.h"
 #include "theme.h"
 #include "games.h"
+#include "gpu.h"
 #include "translator.h"
 #include "units.h"
 #include "warnings.h"
@@ -179,6 +180,7 @@ Backend::Options offline() {
     options.shared.clear();
     options.records.clear();
     options.pkexec.clear();
+    options.sysfsGpu = false;
     return options;
 }
 
@@ -388,6 +390,54 @@ private slots:
         QCOMPARE(Units::parseShow("Id=a.service\nMemoryCurrent=5\n\nId=b.service\n").value("a.service").value("MemoryCurrent"), QString("5"));
         QVERIFY(Units::critical("pipewire.service"));
         QVERIFY(!Units::critical("printer.service"));
+    }
+
+    void readsAmdIntelAndBatteries() {
+        QTemporaryDir sys;
+        QVERIFY(sensors::gpu(sys.path()).isEmpty());
+        auto put = [&](const QString &path, const QByteArray &value) {
+            QVERIFY(QDir(sys.path()).mkpath(QFileInfo(path).path()));
+            QVERIFY(write(sys.filePath(path), value));
+        };
+        put("class/drm/card0/device/vendor", "0x8086\n");
+        put("class/drm/card0/gt_cur_freq_mhz", "700\n");
+        QCOMPARE(sensors::gpu(sys.path()).value("gpu").toDouble(), -1.0);
+        QCOMPARE(sensors::gpu(sys.path()).value("gpuClock").toDouble(), 700.0);
+
+        put("class/drm/card1/device/vendor", "0x1002\n");
+        put("class/drm/card1/device/gpu_busy_percent", "42\n");
+        put("class/drm/card1/device/hwmon/hwmon3/temp1_input", "61000\n");
+        put("class/drm/card1/device/hwmon/hwmon3/power1_average", "120000000\n");
+        put("class/drm/card1/device/pp_dpm_sclk", "0: 500Mhz\n1: 1800Mhz *\n");
+        const QVariantMap amd = sensors::gpu(sys.path());
+        QCOMPARE(amd.value("gpu").toDouble(), 42.0);
+        QCOMPARE(amd.value("gpuTemperature").toDouble(), 61.0);
+        QCOMPARE(amd.value("gpuWatts").toDouble(), 120.0);
+        QCOMPARE(amd.value("gpuClock").toDouble(), 1800.0);
+
+        // A mouse's battery isn't the laptop's.
+        put("class/power_supply/hidpp/type", "Battery\n");
+        put("class/power_supply/hidpp/scope", "Device\n");
+        put("class/power_supply/hidpp/capacity", "5\n");
+        QVERIFY(sensors::battery(sys.path()).isEmpty());
+        put("class/power_supply/BAT0/type", "Battery\n");
+        put("class/power_supply/BAT0/capacity", "80\n");
+        put("class/power_supply/BAT0/current_now", "2000000\n");
+        put("class/power_supply/BAT0/voltage_now", "10000000\n");
+        QCOMPARE(sensors::battery(sys.path()).value("battery").toDouble(), 80.0);
+        QCOMPARE(sensors::battery(sys.path()).value("batteryWatts").toDouble(), 20.0);
+
+        QTemporaryDir proc;
+        QVERIFY(QDir(proc.path()).mkpath("7/fd"));
+        QVERIFY(QDir(proc.path()).mkpath("7/fdinfo"));
+        for (const char *fd : {"3", "4"}) {
+            QVERIFY(QFile::link("/dev/dri/renderD128", proc.filePath(QString("7/fd/") + fd)));
+            QVERIFY(write(proc.filePath(QString("7/fdinfo/") + fd),
+                          "drm-client-id:\t9\ndrm-engine-gfx:\t500 ns\ndrm-memory-vram:\t10 KiB\n"));
+        }
+        const sensors::Use use = sensors::process(7, proc.path());
+        QCOMPARE(use.nanoseconds, quint64(500));
+        QCOMPARE(use.memory, qint64(10240));
     }
 
     void warnsOnlyWhenSomethingLasts() {

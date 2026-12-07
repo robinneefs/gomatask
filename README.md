@@ -47,7 +47,8 @@ The cards along the top are tabs. **Processes** is the list; **CPU**, **Memory**
 
 - **CPU** is a share of the whole processor, so one busy thread of 28 reads as about 3.6%.
 - **Memory** is what a process holds and shares with no other.
-- **GPU** and VRAM come from `nvidia-smi`; other graphics cards aren't read yet.
+- **GPU** and VRAM come from `nvidia-smi` on NVIDIA. AMD and Intel cards are read from `/sys` and each app's open files, which shows only your own apps; Intel doesn't report temperature or video memory this way. AMD and Intel support hasn't been tried on real hardware yet.
+- **Battery** appears on laptops, in the CPU tab and as a bar reading.
 - **Disk** shows `—` for processes of other users, which can't be read, and those can't be ended either.
 - Network is shown for the whole machine only.
 

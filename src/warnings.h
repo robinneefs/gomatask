@@ -53,7 +53,9 @@ private:
 };
 
 // The apps in a sample, named as the list names them.
-QVector<Usage> usage(const QVector<Proc> &processes, const AppInfo &apps);
+// windows maps a pid to its window class, which names apps whose program name
+// doesn't.
+QVector<Usage> usage(const QVector<Proc> &processes, const AppInfo &apps, const QHash<int, QString> &windows = {});
 
 // Without the apps the user said to leave alone.
 QVariantList wanted(const QVariantList &hogs, const Limits &limits);

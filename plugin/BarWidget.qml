@@ -55,7 +55,7 @@ BarWidget {
     { id: "memory", members: ["memory", "memoryUsed"] },
     { id: "network", members: ["network"] },
     { id: "disk", members: ["disk"] }
-  ]
+  ].concat(stats.battery !== undefined ? [{ id: "battery", members: ["battery"] }] : [])
   readonly property var defaults: [{ id: "cpu", graph: true }, { id: "gpu", graph: true }, { id: "memory", graph: true }]
   // What was just chosen, until shell.json comes back with the same.
   property var chosen: ({})
@@ -125,7 +125,7 @@ BarWidget {
   function tint(id) {
     const group = groupOf(id)
     const name = group === "cpu" ? "blue" : group === "gpu" ? "green" : group === "memory" ? "magenta"
-      : group === "network" ? "cyan" : "yellow"
+      : group === "network" ? "cyan" : group === "battery" ? "green" : "yellow"
     return (service && service.palette[name]) || (preview && preview.palette && preview.palette[name]) || Commons.Color.accent
   }
 
@@ -141,19 +141,23 @@ BarWidget {
 
   function label(id) {
     const group = groupOf(id)
-    return group === "cpu" ? "CPU" : group === "gpu" ? "GPU" : group === "memory" ? "RAM" : group === "network" ? "NET" : "DISK"
+    return group === "cpu" ? "CPU" : group === "gpu" ? "GPU" : group === "memory" ? "RAM" : group === "network" ? "NET"
+      : group === "battery" ? "BAT" : "DISK"
   }
   // Nerd Font: chip, memory module, up and down, hard disk. The graphics card
   // is drawn by PartIcon.
   function icon(id) {
     const group = groupOf(id)
     return group === "cpu" ? "\uf4bc" : group === "gpu" ? "" : group === "memory" ? "\uefc5"
-      : group === "network" ? "\u{f04e2}" : "\u{f02ca}"
+      : group === "network" ? "\u{f04e2}" : group === "battery" ? "\u{f0079}" : "\u{f02ca}"
   }
   function value(id) {
     if (stats.cpu === undefined) return "–"
     if (groupOf(id) === "gpu" && !stats.hasGpu) return "–"
     if (id === "cpu") return number(stats.cpu) + "%"
+    if (id === "battery") return stats.battery !== undefined ? number(stats.battery) + "%" : "–"
+    // -1 where a driver doesn't report it.
+    if ((id === "gpu" && stats.gpu < 0) || (id === "gpuPower" && stats.gpuWatts < 0)) return "–"
     if (id === "gpu") return number(stats.gpu) + "%"
     if (id === "memory") return number(memoryShare()) + "%"
     if (id === "memoryUsed") return gigabytes(stats.memoryUsed)
@@ -168,6 +172,7 @@ BarWidget {
   function alarming(id) {
     if (id === "cpuTemperature" || id === "gpuTemperature") return stats[id] >= hotAt
     if (id === "memory" || id === "memoryUsed") return memoryShare() >= 90
+    if (id === "battery") return stats.battery <= 15 && stats.batteryStatus === "Discharging"
     return false
   }
   function ceiling(id) {

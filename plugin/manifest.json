@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "ggenie.gomatask",
   "name": "GomaTask",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "author": "ggenie",
   "license": "MIT",
   "description": "CPU, GPU, memory and more in the bar, with the busiest apps a click away",
