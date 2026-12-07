@@ -13,6 +13,10 @@
         <file alias="ToggleMark.qml">ToggleMark.qml</file>
         <file alias="WarningBanner.qml">WarningBanner.qml</file>
         <file alias="Panel.qml">Panel.qml</file>
+        <file alias="SummaryView.qml">SummaryView.qml</file>
+        <file alias="DotGraph.qml">DotGraph.qml</file>
+        <file alias="BlockMeter.qml">BlockMeter.qml</file>
+        <file alias="Gauge.qml">Gauge.qml</file>
         <file alias="HardwareView.qml">HardwareView.qml</file>
         <file alias="TimeChart.qml">TimeChart.qml</file>
         <file alias="HistoryView.qml">HistoryView.qml</file>

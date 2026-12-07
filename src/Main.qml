@@ -30,11 +30,11 @@ ApplicationWindow {
         search.text = view === "services" ? serviceFilter : backend.filter
     }
     readonly property bool listing: view === ""
-    readonly property var tabs: ["", "cpu", "memory", "gpu", "disk", "network", "history", "startup", "services"]
+    readonly property var tabs: ["overview", "", "cpu", "memory", "gpu", "disk", "network", "history", "startup", "services"]
     readonly property bool hardwareShown: ["cpu", "memory", "gpu", "disk", "network"].indexOf(view) >= 0
     property string serviceFilter: ""
     function titleOf(name) {
-        return name === "cpu" ? "CPU" : name === "gpu" ? "GPU" : name === "memory" ? qsTr("Memory")
+        return name === "overview" ? qsTr("Overview") : name === "cpu" ? "CPU" : name === "gpu" ? "GPU" : name === "memory" ? qsTr("Memory")
             : name === "disk" ? qsTr("Disk") : name === "network" ? qsTr("Network")
             : name === "history" ? qsTr("History") : name === "startup" ? qsTr("Startup apps")
             : name === "services" ? qsTr("Services") : ""
@@ -146,6 +146,7 @@ ApplicationWindow {
     Shortcut { sequence: "3"; enabled: !win.typing && win.listing; onActivated: backend.sortBy("gpu") }
     Shortcut { sequence: "4"; enabled: !win.typing && win.listing; onActivated: backend.sortBy("disk") }
     Shortcut { sequence: "5"; enabled: !win.typing && win.listing; onActivated: backend.sortBy("name") }
+    Shortcut { sequence: "Ctrl+0"; enabled: !win.asking; onActivated: win.openView("overview") }
     Shortcut { sequence: "Ctrl+1"; enabled: !win.asking; onActivated: win.openView("") }
     Shortcut { sequence: "Ctrl+2"; enabled: !win.asking; onActivated: win.openView("cpu") }
     Shortcut { sequence: "Ctrl+3"; enabled: !win.asking; onActivated: win.openView("memory") }
@@ -190,6 +191,46 @@ ApplicationWindow {
                 Layout.margins: backend.pad
                 spacing: backend.pad
 
+                // The overview: four small squares, one for each kind of thing.
+                Rectangle {
+                    id: home
+                    objectName: "tab-overview"
+                    readonly property bool current: win.view === "overview"
+                    Layout.preferredWidth: win.width < 860 ? 34 : 52
+                    Layout.preferredHeight: win.compact ? 56 : 132
+                    radius: Math.min(8, theme.radius)
+                    color: current ? Qt.tint(theme.background, Qt.alpha(theme.accent, 0.2))
+                                   : theme.colors.dark_background || Qt.darker(theme.background, 1.2)
+                    border.color: current ? Qt.alpha(theme.accent, 0.75) : Qt.alpha(theme.foreground, homeHover.hovered ? 0.22 : 0.07)
+                    Accessible.role: Accessible.PageTab
+                    Accessible.name: qsTr("Overview")
+                    HoverHandler { id: homeHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: win.openView("overview") }
+                    Grid {
+                        anchors.centerIn: parent
+                        columns: 2
+                        spacing: 3
+                        opacity: home.current || homeHover.hovered ? 1 : 0.75
+                        Repeater {
+                            model: ["blue", "magenta", "green", "yellow"]
+                            Rectangle {
+                                required property string modelData
+                                width: 9
+                                height: 9
+                                radius: 2
+                                color: theme.colors[modelData] || theme.accent
+                            }
+                        }
+                    }
+                    Rectangle {
+                        visible: home.current
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 3
+                        color: theme.accent
+                    }
+                }
                 Tile {
                     objectName: "tab-processes"
                     title: qsTr("PROCESSES")
@@ -313,7 +354,8 @@ ApplicationWindow {
                     visible: !win.listing && win.view !== "services"
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
-                    text: win.view === "cpu" ? backend.hardware.model || "" : win.view === "gpu" ? win.stats.gpuName || "" : ""
+                    text: win.view === "cpu" ? backend.hardware.model || "" : win.view === "gpu" ? win.stats.gpuName || ""
+                        : win.view === "overview" ? qsTr("up %1").arg(fmt.duration(win.stats.uptime)) : ""
                     opacity: 0.55
                     elide: Text.ElideRight
                 }
@@ -426,6 +468,20 @@ ApplicationWindow {
                 format: fmt
                 part: win.hardwareShown ? win.view : ""
                 onShowApp: key => { win.view = ""; backend.reveal(key); list.forceActiveFocus() }
+            }
+
+            // Built only while it is shown: it draws the most.
+            Loader {
+                objectName: "overview"
+                visible: win.view === "overview"
+                active: visible
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                sourceComponent: SummaryView {
+                    format: fmt
+                    onOpen: name => win.openView(name)
+                    onShowApp: key => { win.view = ""; backend.reveal(key); list.forceActiveFocus() }
+                }
             }
 
             HistoryView {
@@ -711,7 +767,7 @@ ApplicationWindow {
                         { keys: "/", action: qsTr("Filter"), list: true },
                         { keys: "↑↓", action: qsTr("Select"), list: true },
                         { keys: "Del", action: qsTr("End"), list: true },
-                        { keys: "Ctrl 1–9", action: qsTr("Tabs"), list: false },
+                        { keys: "Ctrl 0–9", action: qsTr("Tabs"), list: false },
                         { keys: "?", action: qsTr("Shortcuts"), list: false }
                     ]
                     delegate: Row {
@@ -864,7 +920,7 @@ ApplicationWindow {
                     { keys: "Space", action: qsTr("Pause updates") },
                     { keys: "Tab", action: qsTr("All, apps or background") },
                     { keys: "1 – 5", action: qsTr("Sort by CPU, memory, GPU, disk or name") },
-                    { keys: "Ctrl 1–9", action: qsTr("Switch tabs") },
+                    { keys: "Ctrl 0–9", action: qsTr("Switch tabs") },
                     { keys: "Esc", action: qsTr("Back to processes, or clear the filter") },
                     { keys: "Ctrl ,", action: qsTr("Settings") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },

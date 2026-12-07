@@ -13,6 +13,8 @@ Rectangle {
     property bool big: false  // the note is the card's reading
     property bool words: false // ends in a line of text, whose own spacing counts as padding
     default property alias content: body.data
+    property bool link: false // a click on the card goes to its tab
+    signal opened()
 
     readonly property int pad: backend.pad
     readonly property int headGap: backend.compact ? 8 : 12
@@ -31,7 +33,18 @@ Rectangle {
         GradientStop { position: 0; color: Qt.tint(panel.base, Qt.alpha(panel.tint, 0.07)) }
         GradientStop { position: 1; color: panel.base }
     }
-    border.color: Qt.alpha(theme.foreground, 0.08)
+    border.color: link && over.containsMouse ? Qt.alpha(tint, 0.45) : Qt.alpha(theme.foreground, 0.08)
+
+    // Under the content, so what is in the card keeps its own clicks.
+    MouseArea {
+        id: over
+        anchors.fill: parent
+        z: -1
+        enabled: panel.link
+        hoverEnabled: true
+        cursorShape: panel.link ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: panel.opened()
+    }
 
     RowLayout {
         id: head

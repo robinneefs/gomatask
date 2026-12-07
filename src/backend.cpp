@@ -614,7 +614,7 @@ void Backend::readHardware() {
     m_hardware.insert("history", history);
     m_hardware.insert("volumes", Hardware::volumes());
 
-    auto top = [this](qint64 Row::*field) {
+    auto top = [this](auto Row::*field) {
         QVector<Row> rows = m_all;
         std::stable_sort(rows.begin(), rows.end(), [field](const Row &a, const Row &b) { return a.*field > b.*field; });
         QVariantList result;
@@ -623,6 +623,7 @@ void Backend::readHardware() {
                                   {"value", double(rows[i].*field)}};
         return result;
     };
+    m_hardware.insert("topCpu", top(&Row::cpu));
     m_hardware.insert("topMemory", top(&Row::memory));
     m_hardware.insert("topVram", top(&Row::vram));
 }

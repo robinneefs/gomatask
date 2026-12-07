@@ -871,6 +871,8 @@ private slots:
             QVERIFY(tab);
             QTest::mouseClick(window, Qt::LeftButton, {}, tab->mapToScene(QPointF(tab->width() / 2, tab->height() / 2)).toPoint());
         };
+        click("tab-overview");
+        QCOMPARE(window->property("view").toString(), QString("overview"));
         click("tab-memory");
         QCOMPARE(window->property("view").toString(), QString("memory"));
         click("tab-processes");
