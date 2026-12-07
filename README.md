@@ -13,9 +13,9 @@ omarchy-shell shell rescanPlugins
 omarchy plugin enable ggenie.gomatask
 ```
 
-## Hardware views
+## Tabs
 
-The corner button on a tile (or `Ctrl+1` to `Ctrl+5`) shows that part in detail: every CPU thread, where memory is, the graphics card, each drive and each network link. With a view open, clicking another tile switches to it.
+The cards along the top are tabs. **Processes** is the list; **CPU**, **Memory**, **GPU**, **Disk** and **Network** each show that part in detail: every CPU thread, where memory is, the graphics card, each drive and each network link. `Ctrl+1` to `Ctrl+6` or `Ctrl+PgUp`/`PgDn` switch between them, and `Esc` returns to the processes.
 
 ## Keys
 
@@ -30,7 +30,8 @@ The corner button on a tile (or `Ctrl+1` to `Ctrl+5`) shows that part in detail:
 | `Space` | Pause updates |
 | `Tab` | All, apps or background |
 | `1` – `5` | Sort by CPU, memory, GPU, disk or name |
-| `Esc` | Clear the filter |
+| `Ctrl+1` – `Ctrl+6` | Switch tabs |
+| `Esc` | Back to processes, or clear the filter |
 | `Ctrl+,` | Settings |
 | `?` | Show the shortcuts |
 | `Q` | Quit |
@@ -43,7 +44,7 @@ The corner button on a tile (or `Ctrl+1` to `Ctrl+5`) shows that part in detail:
 - **Disk** shows `—` for processes of other users, which can't be read, and those can't be ended either.
 - Network is shown for the whole machine only.
 
-While the pointer is over the list, rows keep their order. The graphs cover the last two minutes. Click the CPU, memory, GPU or disk tile to sort by it.
+While the pointer is over the list, rows keep their order. The graphs cover the last two minutes. Click a column heading to sort by it.
 
 ## Warnings
 

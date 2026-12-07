@@ -23,13 +23,17 @@ ApplicationWindow {
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     readonly property color line: Qt.alpha(theme.foreground, 0.09)
     readonly property bool compact: backend.compact
-    // The hardware view standing where the list is, or "".
+    // The open tab: "" for the processes, or the part of the machine.
     property string view: ""
     readonly property bool listing: view === ""
+    readonly property var tabs: ["", "cpu", "memory", "gpu", "disk", "network"]
     function openView(name) {
-        view = view === name ? "" : name
-        if (listing) list.forceActiveFocus()
+        view = name
+        // Typing or Delete must not reach a list that is out of sight.
+        list.forceActiveFocus()
     }
+    function step(by) { openView(tabs[(tabs.indexOf(view) + by + tabs.length) % tabs.length]) }
+
     readonly property bool wide: width >= 1000
     readonly property bool typing: search.activeFocus
     readonly property bool asking: confirm.visible || settings.visible || rowMenu.visible
@@ -124,17 +128,20 @@ ApplicationWindow {
     Shortcut { sequence: "S"; enabled: !win.typing && !win.asking && win.listing; onActivated: win.act(backend.selected.suspended ? "resume" : "suspend", 0) }
     Shortcut { sequence: "Delete"; enabled: !win.typing && !win.asking && win.listing; onActivated: win.act("end", 0) }
     Shortcut { sequence: "Shift+Delete"; enabled: !win.typing && !win.asking && win.listing; onActivated: win.act("kill", 0) }
-    Shortcut { sequence: "Tab"; enabled: !win.asking; onActivated: backend.view = backend.view === "all" ? "apps" : backend.view === "apps" ? "background" : "all" }
-    Shortcut { sequence: "1"; enabled: !win.typing; onActivated: backend.sortBy("cpu") }
-    Shortcut { sequence: "2"; enabled: !win.typing; onActivated: backend.sortBy("memory") }
-    Shortcut { sequence: "3"; enabled: !win.typing; onActivated: backend.sortBy("gpu") }
-    Shortcut { sequence: "4"; enabled: !win.typing; onActivated: backend.sortBy("disk") }
-    Shortcut { sequence: "5"; enabled: !win.typing; onActivated: backend.sortBy("name") }
-    Shortcut { sequence: "Ctrl+1"; enabled: !win.asking; onActivated: win.openView("cpu") }
-    Shortcut { sequence: "Ctrl+2"; enabled: !win.asking; onActivated: win.openView("memory") }
-    Shortcut { sequence: "Ctrl+3"; enabled: !win.asking; onActivated: win.openView("gpu") }
-    Shortcut { sequence: "Ctrl+4"; enabled: !win.asking; onActivated: win.openView("disk") }
-    Shortcut { sequence: "Ctrl+5"; enabled: !win.asking; onActivated: win.openView("network") }
+    Shortcut { sequence: "Tab"; enabled: !win.asking && win.listing; onActivated: backend.view = backend.view === "all" ? "apps" : backend.view === "apps" ? "background" : "all" }
+    Shortcut { sequence: "1"; enabled: !win.typing && win.listing; onActivated: backend.sortBy("cpu") }
+    Shortcut { sequence: "2"; enabled: !win.typing && win.listing; onActivated: backend.sortBy("memory") }
+    Shortcut { sequence: "3"; enabled: !win.typing && win.listing; onActivated: backend.sortBy("gpu") }
+    Shortcut { sequence: "4"; enabled: !win.typing && win.listing; onActivated: backend.sortBy("disk") }
+    Shortcut { sequence: "5"; enabled: !win.typing && win.listing; onActivated: backend.sortBy("name") }
+    Shortcut { sequence: "Ctrl+1"; enabled: !win.asking; onActivated: win.openView("") }
+    Shortcut { sequence: "Ctrl+2"; enabled: !win.asking; onActivated: win.openView("cpu") }
+    Shortcut { sequence: "Ctrl+3"; enabled: !win.asking; onActivated: win.openView("memory") }
+    Shortcut { sequence: "Ctrl+4"; enabled: !win.asking; onActivated: win.openView("gpu") }
+    Shortcut { sequence: "Ctrl+5"; enabled: !win.asking; onActivated: win.openView("disk") }
+    Shortcut { sequence: "Ctrl+6"; enabled: !win.asking; onActivated: win.openView("network") }
+    Shortcut { sequence: "Ctrl+PgDown"; enabled: !win.asking; onActivated: win.step(1) }
+    Shortcut { sequence: "Ctrl+PgUp"; enabled: !win.asking; onActivated: win.step(-1) }
     Shortcut { sequence: "Menu"; enabled: !win.asking && win.listing; onActivated: win.openMenu(null) }
     Shortcut { sequence: "Shift+F10"; enabled: !win.asking && win.listing; onActivated: win.openMenu(null) }
     Shortcut { sequence: "Ctrl+,"; enabled: !win.asking; onActivated: settings.open() }
@@ -161,13 +168,114 @@ ApplicationWindow {
             anchors.fill: parent
             spacing: 0
 
-            // Search, which kind of thing to list, and pause.
+            // The tabs: the processes, then the machine part by part.
             RowLayout {
                 Layout.fillWidth: true
                 Layout.margins: win.compact ? 8 : 12
                 spacing: win.compact ? 6 : 8
 
+                Tile {
+                    objectName: "tab-processes"
+                    title: qsTr("PROCESSES")
+                    tint: theme.accent
+                    current: win.listing
+                    onClicked: win.openView("")
+                    graph: false
+                    value: fmt.number(win.stats.processes, 0)
+                    detail: qsTr("%Ln open apps", "", win.stats.windows || 0)
+                    note: win.stats.busiest ? qsTr("Busiest: %1").arg(win.stats.busiest) : ""
+                }
+                Tile {
+                    title: "CPU"
+                    objectName: "tab-cpu"
+                    current: win.view === "cpu"
+                    onClicked: win.openView("cpu")
+                    tint: theme.colors.blue || theme.accent
+                    value: fmt.number(win.stats.cpu, 0)
+                    unit: "%"
+                    detail: [win.stats.cpuTemperature >= 0 ? fmt.number(win.stats.cpuTemperature, 0) + " °C" : "",
+                             win.stats.cpuGHz >= 0 ? fmt.number(win.stats.cpuGHz, 1) + " GHz" : ""].filter(s => s).join(" · ")
+                    values: win.history.cpu || []
+                }
+                Tile {
+                    title: qsTr("MEMORY")
+                    objectName: "tab-memory"
+                    current: win.view === "memory"
+                    onClicked: win.openView("memory")
+                    tint: theme.colors.magenta || theme.accent
+                    value: fmt.number(win.stats.memoryTotal ? 100 * win.stats.memoryUsed / win.stats.memoryTotal : 0, 0)
+                    unit: "%"
+                    detail: fmt.number((win.stats.memoryUsed || 0) / 1073741824, 1) + " / " + fmt.bytes(win.stats.memoryTotal)
+                    values: win.history.memory || []
+                }
+                Tile {
+                    title: "GPU"
+                    objectName: "tab-gpu"
+                    current: win.view === "gpu"
+                    onClicked: win.openView("gpu")
+                    tint: theme.colors.green || theme.accent
+                    value: win.stats.hasGpu ? fmt.number(win.stats.gpu, 0) : "—"
+                    unit: win.stats.hasGpu ? "%" : ""
+                    detail: win.stats.hasGpu ? fmt.number(win.stats.gpuTemperature, 0) + " °C · " + fmt.bytes(win.stats.vramUsed)
+                                             : qsTr("No NVIDIA readings")
+                    values: win.history.gpu || []
+                }
+                Tile {
+                    title: qsTr("DISK")
+                    objectName: "tab-disk"
+                    current: win.view === "disk"
+                    onClicked: win.openView("disk")
+                    unit: "MB/s"
+                    tint: theme.colors.yellow || theme.accent
+                    value: fmt.number(((win.stats.diskRead || 0) + (win.stats.diskWrite || 0)) / 1048576, 1)
+                    detail: qsTr("%1% full").arg(fmt.number(win.stats.diskFull, 0))
+                    values: win.history.disk || []
+                    maximum: Math.max(5242880, ...(win.history.disk || []))
+                }
+                Tile {
+                    title: qsTr("NETWORK")
+                    objectName: "tab-network"
+                    current: win.view === "network"
+                    onClicked: win.openView("network")
+                    unit: "MB/s"
+                    tint: theme.colors.cyan || theme.accent
+                    value: fmt.number((win.stats.netDown || 0) / 1048576, 1)
+                    detail: qsTr("down · %1 up").arg(fmt.number((win.stats.netUp || 0) / 1048576, 1))
+                    values: win.history.network || []
+                    maximum: Math.max(1048576, ...(win.history.network || []))
+                }
+            }
+
+            // What belongs to the open tab, with pause and settings on all of them.
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: win.compact ? 8 : 12
+                Layout.rightMargin: win.compact ? 8 : 12
+                Layout.bottomMargin: win.compact ? 8 : 12
+                spacing: win.compact ? 6 : 8
+
+                // A hardware tab says what it is looking at.
+                Label {
+                    objectName: "viewTitle"
+                    visible: !win.listing
+                    Layout.preferredHeight: win.controlHeight
+                    verticalAlignment: Text.AlignVCenter
+                    text: win.view === "cpu" ? "CPU" : win.view === "gpu" ? "GPU" : win.view === "memory" ? qsTr("Memory")
+                        : win.view === "disk" ? qsTr("Disk") : qsTr("Network")
+                    font.pixelSize: win.compact ? 15 : 19
+                    font.weight: Font.DemiBold
+                }
+                Label {
+                    visible: !win.listing
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: win.view === "cpu" ? backend.hardware.model || "" : win.view === "gpu" ? win.stats.gpuName || "" : ""
+                    opacity: 0.55
+                    elide: Text.ElideRight
+                }
+
                 Rectangle {
+                    visible: win.listing
                     Layout.fillWidth: true
                     implicitHeight: win.controlHeight
                     radius: Math.min(5, theme.radius)
@@ -210,6 +318,7 @@ ApplicationWindow {
                     }
                 }
                 Row {
+                    visible: win.listing
                     spacing: 2
                     Repeater {
                         model: [
@@ -244,84 +353,6 @@ ApplicationWindow {
                 }
             }
 
-            // The machine at a glance.
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: win.compact ? 8 : 12
-                Layout.rightMargin: win.compact ? 8 : 12
-                Layout.bottomMargin: win.compact ? 8 : 12
-                spacing: win.compact ? 6 : 8
-
-                Tile {
-                    title: "CPU"
-                    view: "cpu"
-                    open: win.view === "cpu"
-                    browsing: !win.listing
-                    onExpand: win.openView("cpu")
-                    sortKey: "cpu"
-                    tint: theme.colors.blue || theme.accent
-                    value: fmt.number(win.stats.cpu, 0)
-                    unit: "%"
-                    detail: [win.stats.cpuTemperature >= 0 ? fmt.number(win.stats.cpuTemperature, 0) + " °C" : "",
-                             win.stats.cpuGHz >= 0 ? fmt.number(win.stats.cpuGHz, 1) + " GHz" : ""].filter(s => s).join(" · ")
-                    values: win.history.cpu || []
-                }
-                Tile {
-                    title: qsTr("MEMORY")
-                    view: "memory"
-                    open: win.view === "memory"
-                    browsing: !win.listing
-                    onExpand: win.openView("memory")
-                    sortKey: "memory"
-                    tint: theme.colors.magenta || theme.accent
-                    value: fmt.number(win.stats.memoryTotal ? 100 * win.stats.memoryUsed / win.stats.memoryTotal : 0, 0)
-                    unit: "%"
-                    detail: fmt.number((win.stats.memoryUsed || 0) / 1073741824, 1) + " / " + fmt.bytes(win.stats.memoryTotal)
-                    values: win.history.memory || []
-                }
-                Tile {
-                    title: "GPU"
-                    view: "gpu"
-                    open: win.view === "gpu"
-                    browsing: !win.listing
-                    onExpand: win.openView("gpu")
-                    sortKey: "gpu"
-                    tint: theme.colors.green || theme.accent
-                    value: win.stats.hasGpu ? fmt.number(win.stats.gpu, 0) : "—"
-                    unit: win.stats.hasGpu ? "%" : ""
-                    detail: win.stats.hasGpu ? fmt.number(win.stats.gpuTemperature, 0) + " °C · " + fmt.bytes(win.stats.vramUsed)
-                                             : qsTr("No NVIDIA readings")
-                    values: win.history.gpu || []
-                }
-                Tile {
-                    title: qsTr("DISK")
-                    view: "disk"
-                    open: win.view === "disk"
-                    browsing: !win.listing
-                    onExpand: win.openView("disk")
-                    sortKey: "disk"
-                    unit: "MB/s"
-                    tint: theme.colors.yellow || theme.accent
-                    value: fmt.number(((win.stats.diskRead || 0) + (win.stats.diskWrite || 0)) / 1048576, 1)
-                    detail: qsTr("%1% full").arg(fmt.number(win.stats.diskFull, 0))
-                    values: win.history.disk || []
-                    maximum: Math.max(5242880, ...(win.history.disk || []))
-                }
-                Tile {
-                    title: qsTr("NETWORK")
-                    view: "network"
-                    open: win.view === "network"
-                    browsing: !win.listing
-                    onExpand: win.openView("network")
-                    unit: "MB/s"
-                    tint: theme.colors.cyan || theme.accent
-                    value: fmt.number((win.stats.netDown || 0) / 1048576, 1)
-                    detail: qsTr("down · %1 up").arg(fmt.number((win.stats.netUp || 0) / 1048576, 1))
-                    values: win.history.network || []
-                    maximum: Math.max(1048576, ...(win.history.network || []))
-                }
-            }
-
             WarningBanner {
                 objectName: "banner"
                 Layout.fillWidth: true
@@ -347,7 +378,6 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 format: fmt
                 part: win.view
-                onClosed: { win.view = ""; list.forceActiveFocus() }
                 onShowApp: key => { win.view = ""; backend.reveal(key); list.forceActiveFocus() }
             }
 
@@ -609,6 +639,7 @@ ApplicationWindow {
                         { keys: "/", action: qsTr("Filter"), list: true },
                         { keys: "↑↓", action: qsTr("Select"), list: true },
                         { keys: "Del", action: qsTr("End"), list: true },
+                        { keys: "Ctrl 1–6", action: qsTr("Tabs"), list: false },
                         { keys: "?", action: qsTr("Shortcuts"), list: false }
                     ]
                     delegate: Row {
@@ -742,8 +773,8 @@ ApplicationWindow {
                     { keys: "Space", action: qsTr("Pause updates") },
                     { keys: "Tab", action: qsTr("All, apps or background") },
                     { keys: "1 – 5", action: qsTr("Sort by CPU, memory, GPU, disk or name") },
-                    { keys: "Ctrl 1–5", action: qsTr("CPU, memory, GPU, disk or network in detail") },
-                    { keys: "Esc", action: qsTr("Back to the list, or clear the filter") },
+                    { keys: "Ctrl 1–6", action: qsTr("Switch tabs") },
+                    { keys: "Esc", action: qsTr("Back to processes, or clear the filter") },
                     { keys: "Ctrl ,", action: qsTr("Settings") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "Q", action: qsTr("Quit") }

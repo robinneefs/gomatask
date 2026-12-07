@@ -661,12 +661,13 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!confirm->property("visible").toBool());
 
-        // Every hardware view opens without a warning, and Delete does nothing
-        // while the list is out of sight.
-        for (const auto key : {Qt::Key_1, Qt::Key_2, Qt::Key_3, Qt::Key_4, Qt::Key_5}) {
-            QTest::keyClick(window, key, Qt::ControlModifier);
+        // Every tab opens without a warning, and Delete does nothing while the
+        // list is out of sight.
+        const QStringList tabs{"", "cpu", "memory", "gpu", "disk", "network"};
+        for (int i = 0; i < tabs.size(); ++i) {
+            QTest::keyClick(window, Qt::Key(Qt::Key_1 + i), Qt::ControlModifier);
             QTest::qWait(50);
-            QVERIFY(window->property("view").toString() != QString());
+            QCOMPARE(window->property("view").toString(), tabs[i]);
         }
         QTest::keyClick(window, Qt::Key_Delete);
         QTest::qWait(50);
@@ -674,13 +675,15 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QCOMPARE(window->property("view").toString(), QString());
 
-        // The tile's corner opens its view.
-        auto *expand = item(window->contentItem(), "expand-memory");
-        QVERIFY(expand);
-        QTest::mouseClick(window, Qt::LeftButton, {}, expand->mapToScene(QPointF(expand->width() / 2, expand->height() / 2)).toPoint());
+        auto click = [&](const QString &name) {
+            auto *tab = item(window->contentItem(), name);
+            QVERIFY(tab);
+            QTest::mouseClick(window, Qt::LeftButton, {}, tab->mapToScene(QPointF(tab->width() / 2, tab->height() / 2)).toPoint());
+        };
+        click("tab-memory");
         QCOMPARE(window->property("view").toString(), QString("memory"));
-        QCOMPARE(backend.sortKey(), QString("cpu"));
-        QTest::keyClick(window, Qt::Key_Escape);
+        click("tab-processes");
+        QCOMPARE(window->property("view").toString(), QString());
 
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');

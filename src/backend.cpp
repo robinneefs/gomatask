@@ -153,6 +153,17 @@ void Backend::apply(const Snapshot &snapshot) {
                {"netDown", t.netDown}, {"netUp", t.netUp}, {"uptime", t.uptime},
                {"hasGpu", !m_gpu.isEmpty()}};
     m_stats.insert(m_gpu);
+    // For the Processes tab, whatever the list is filtered to.
+    int windows = 0;
+    const Row *busiest = nullptr;
+    for (const Row &row : std::as_const(m_all)) {
+        windows += row.app ? 1 : 0;
+        if (!busiest || row.cpu > busiest->cpu)
+            busiest = &row;
+    }
+    m_stats.insert("processes", int(m_snapshot.processes.size()));
+    m_stats.insert("windows", windows);
+    m_stats.insert("busiest", busiest ? busiest->name : QString());
     readHardware();
 
     const QList<QPair<QString, double>> series{

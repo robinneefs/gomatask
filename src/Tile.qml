@@ -2,52 +2,60 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// One part of the machine. A tile with a sortKey orders the list when clicked.
-// Compact, it is a short strip with the graph beside the number.
+// A tab that shows at a glance what is behind it. Compact, it is a short strip
+// with the graph beside the number.
 Rectangle {
     id: tile
     property string title
     property string value
     property string unit
     property string detail
-    property string sortKey
+    property string note // a second line, where there is no graph
+    property bool graph: true
     property color tint
     property var values: []
     property real maximum: 100
-    property string view: "" // the hardware view this tile opens
-    property bool open: false // that view is showing
-    property bool browsing: false // some view is showing
-    signal expand()
+    property bool current: false
+    signal clicked()
+
     readonly property bool compact: backend.compact
-    readonly property bool active: sortKey !== "" && backend.sortKey === sortKey
     readonly property int edge: compact ? 8 : 13
 
     Layout.fillWidth: true
     Layout.preferredWidth: 1
-    implicitHeight: compact ? 50 : 124
+    implicitHeight: compact ? 50 : 116
     radius: theme.radius
-    color: theme.colors.dark_background || Qt.darker(theme.background, 1.2)
-    border.color: open ? tint : active && !browsing ? Qt.alpha(tint, 0.55)
-        : Qt.alpha(theme.foreground, hover.hovered ? 0.18 : 0.07)
+    color: current ? Qt.tint(theme.background, Qt.alpha(tint, 0.13))
+                   : theme.colors.dark_background || Qt.darker(theme.background, 1.2)
+    border.color: current ? Qt.alpha(tint, 0.75) : Qt.alpha(theme.foreground, hover.hovered ? 0.22 : 0.07)
+    opacity: current || hover.hovered ? 1 : 0.82
+    activeFocusOnTab: false
+    Accessible.role: Accessible.PageTab
+    Accessible.name: title
 
-    HoverHandler { id: hover; cursorShape: tile.sortKey || tile.browsing ? Qt.PointingHandCursor : Qt.ArrowCursor }
-    // One click sorts the list, or with a view open, switches to this one.
-    TapHandler {
-        onTapped: point => {
-            if (expander.contains(expander.mapFromItem(tile, point.position))) return
-            if (tile.browsing) tile.expand()
-            else if (tile.sortKey && !tile.active) backend.sortBy(tile.sortKey)
-        }
-    }
+    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+    TapHandler { onTapped: tile.clicked() }
 
     Graph {
+        visible: tile.graph
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 1
+        anchors.bottomMargin: tile.current ? 3 : 1
         width: tile.compact ? parent.width * 0.42 : parent.width - 2
-        height: tile.compact ? parent.height - 8 : parent.height - 86
+        height: tile.compact ? parent.height - 10 : parent.height - 86
         values: tile.values
         maximum: tile.maximum
+        color: tile.tint
+    }
+
+    // Says which tab is open, also to someone who can't tell the colors apart.
+    Rectangle {
+        visible: tile.current
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 3
         color: tile.tint
     }
 
@@ -56,7 +64,7 @@ Rectangle {
         anchors.top: parent.top
         anchors.leftMargin: tile.edge
         anchors.topMargin: tile.compact ? 5 : 11
-        width: (tile.compact ? parent.width * 0.58 : parent.width) - tile.edge - (tile.compact ? 4 : tile.edge)
+        width: (tile.compact && tile.graph ? parent.width * 0.58 : parent.width) - tile.edge - 4
         spacing: 0
 
         RowLayout {
@@ -67,7 +75,8 @@ Rectangle {
                 text: tile.title
                 font.pixelSize: tile.compact ? 10 : 11
                 font.letterSpacing: tile.compact ? 0.5 : 1.5
-                opacity: 0.65
+                font.bold: tile.current
+                opacity: tile.current ? 1 : 0.65
                 elide: Text.ElideRight
             }
             Label { visible: tile.compact; text: tile.value; font.pixelSize: 14; font.weight: Font.DemiBold }
@@ -85,36 +94,21 @@ Rectangle {
         Label {
             Layout.fillWidth: true
             Layout.topMargin: tile.compact ? 3 : 0
+            textFormat: Text.PlainText
             text: tile.detail
             font.pixelSize: tile.compact ? 10 : 11
             opacity: 0.55
             elide: Text.ElideRight
         }
-    }
-
-    Rectangle {
-        id: expander
-        objectName: "expand-" + tile.view
-        anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.margins: tile.compact ? 3 : 6
-        width: tile.compact ? 18 : 24
-        height: width
-        radius: Math.min(4, theme.radius)
-        color: Qt.alpha(theme.foreground, expandArea.containsMouse ? 0.14 : 0)
-
         Label {
-            anchors.centerIn: parent
-            text: tile.open ? "\uf066" : "\uf065"
-            font.pixelSize: tile.compact ? 10 : 11
-            opacity: expandArea.containsMouse ? 1 : hover.hovered || tile.open ? 0.7 : 0.3
-        }
-        MouseArea {
-            id: expandArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: tile.expand()
+            Layout.fillWidth: true
+            Layout.topMargin: 7
+            visible: !tile.compact && tile.note !== ""
+            textFormat: Text.PlainText
+            text: tile.note
+            font.pixelSize: 11
+            opacity: 0.55
+            elide: Text.ElideRight
         }
     }
 }

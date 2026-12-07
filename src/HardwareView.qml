@@ -7,7 +7,6 @@ Item {
     id: view
     required property var format
     property string part // "cpu", "memory", "gpu", "disk" or "network"
-    signal closed()
     signal showApp(string key)
 
     readonly property var hardware: backend.hardware
@@ -88,41 +87,13 @@ Item {
         Label { visible: leaders.apps.length === 0; text: qsTr("Nothing to show"); opacity: 0.5 }
     }
 
-    RowLayout {
-        id: header
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: view.gap
-        spacing: 12
-        Label {
-            objectName: "viewTitle"
-            text: view.part === "cpu" ? "CPU" : view.part === "gpu" ? "GPU" : view.part === "memory" ? qsTr("Memory")
-                : view.part === "disk" ? qsTr("Disk") : qsTr("Network")
-            font.pixelSize: view.compact ? 15 : 19
-            font.weight: Font.DemiBold
-        }
-        Label {
-            Layout.fillWidth: true
-            textFormat: Text.PlainText
-            text: view.part === "cpu" ? view.hardware.model || "" : view.part === "gpu" ? view.stats.gpuName || "" : ""
-            opacity: 0.55
-            elide: Text.ElideRight
-        }
-        ActionButton {
-            implicitHeight: view.compact ? 24 : 30
-            text: qsTr("Back to apps")
-            keys: "Esc"
-            onClicked: view.closed()
-        }
-    }
-
     Flickable {
         id: flick
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: header.bottom
+        anchors.top: parent.top
         anchors.bottom: parent.bottom
+        // Room under the line above, and still there while scrolled.
         anchors.topMargin: view.gap
         contentHeight: page.height + view.gap
         boundsBehavior: Flickable.StopAtBounds

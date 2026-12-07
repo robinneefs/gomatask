@@ -10,6 +10,10 @@
     "one": "%Ln item",
     "other": "%Ln items"
   },
+  "%Ln open apps": {
+    "one": "%Ln open app",
+    "other": "%Ln open apps"
+  },
   "%Ln processes": {
     "one": "%Ln process",
     "other": "%Ln processes"
@@ -26,12 +30,11 @@
   "All, apps or background": "All, apps or background",
   "Apps": "Apps",
   "BIGGEST APPS": "BIGGEST APPS",
-  "Back to apps": "Back to apps",
-  "Back to the list, or clear the filter": "Back to the list, or clear the filter",
+  "Back to processes, or clear the filter": "Back to processes, or clear the filter",
   "Background": "Background",
+  "Busiest: %1": "Busiest: %1",
   "CPU above": "CPU above",
   "CPU, last 2 minutes": "CPU, last 2 minutes",
-  "CPU, memory, GPU, disk or network in detail": "CPU, memory, GPU, disk or network in detail",
   "Cache, given back when needed": "Cache, given back when needed",
   "Cancel": "Cancel",
   "Compact layout": "Compact layout",
@@ -79,6 +82,7 @@
   "Nothing to show": "Nothing to show",
   "PERFORMANCE CORES": "PERFORMANCE CORES",
   "POWER": "POWER",
+  "PROCESSES": "PROCESSES",
   "Pause": "Pause",
   "Pause updates": "Pause updates",
   "Paused": "Paused",
@@ -102,7 +106,9 @@
   "Suspend %1?": "Suspend %1?",
   "Suspend or resume": "Suspend or resume",
   "Swap": "Swap",
+  "Switch tabs": "Switch tabs",
   "TEMPERATURE": "TEMPERATURE",
+  "Tabs": "Tabs",
   "Temperature": "Temperature",
   "This is GomaTask itself.": "This is GomaTask itself.",
   "Threads": "Threads",
