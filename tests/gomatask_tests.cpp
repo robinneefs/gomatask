@@ -275,6 +275,37 @@ private slots:
         QCOMPARE(object["apps"].toArray().first()["name"].toString(), QString("alpha-gt"));
     }
 
+    void readsEachThreadAndDrive() {
+        QTemporaryDir proc, sys;
+        QVERIFY(QDir(sys.path()).mkpath("devices/cpu_atom"));
+        QVERIFY(QDir(sys.path()).mkpath("block/sda/device"));
+        QVERIFY(write(sys.filePath("devices/cpu_atom/cpus"), "1-1\n"));
+        auto counters = [&](int busy, int sectors) {
+            const QByteArray b = QByteArray::number(busy);
+            QVERIFY(write(proc.filePath("stat"), "cpu 0 0 0 0 0 0 0 0\ncpu0 " + b + " 0 0 100 0 0 0 0\ncpu1 0 0 0 "
+                                                     + QByteArray::number(100 + busy) + " 0 0 0 0\n"));
+            QVERIFY(write(proc.filePath("diskstats"), "8 0 sda 1 0 " + QByteArray::number(sectors) + " 0 1 0 0 0\n"
+                                                      "8 1 sda1 1 0 999999 0 1 0 0 0\n"));
+        };
+        Hardware hardware(proc.path(), sys.path());
+        counters(100, 0);
+        hardware.sample(0);
+        counters(200, 2000);
+        const QVariantMap now = hardware.sample(2);
+        const QVariantList threads = now.value("threads").toList();
+        QCOMPARE(threads.size(), 2);
+        QCOMPARE(threads[0].toMap().value("usage").toDouble(), 100.0);
+        QCOMPARE(threads[1].toMap().value("usage").toDouble(), 0.0);
+        QVERIFY(threads[1].toMap().value("efficiency").toBool());
+        QCOMPARE(now.value("disks").toList().size(), 1);
+        QCOMPARE(now.value("disks").toList()[0].toMap().value("read").toDouble(), 512000.0);
+
+        const QVariantMap gpu = parseGpu("5, 40, 100, 200, 30, 285, [N/A], 210, 405, 0, 0, Some Card");
+        QCOMPARE(gpu.value("gpuWattsLimit").toDouble(), 285.0);
+        QCOMPARE(gpu.value("gpuFan").toDouble(), -1.0);
+        QCOMPARE(gpu.value("gpuName").toString(), QString("Some Card"));
+    }
+
     void warnsOnlyWhenSomethingLasts() {
         warnings::Limits limits;
         limits.minutes = 1;
@@ -629,6 +660,27 @@ private slots:
         QTRY_VERIFY(confirm->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!confirm->property("visible").toBool());
+
+        // Every hardware view opens without a warning, and Delete does nothing
+        // while the list is out of sight.
+        for (const auto key : {Qt::Key_1, Qt::Key_2, Qt::Key_3, Qt::Key_4, Qt::Key_5}) {
+            QTest::keyClick(window, key, Qt::ControlModifier);
+            QTest::qWait(50);
+            QVERIFY(window->property("view").toString() != QString());
+        }
+        QTest::keyClick(window, Qt::Key_Delete);
+        QTest::qWait(50);
+        QVERIFY(!confirm->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QCOMPARE(window->property("view").toString(), QString());
+
+        // The tile's corner opens its view.
+        auto *expand = item(window->contentItem(), "expand-memory");
+        QVERIFY(expand);
+        QTest::mouseClick(window, Qt::LeftButton, {}, expand->mapToScene(QPointF(expand->width() / 2, expand->height() / 2)).toPoint());
+        QCOMPARE(window->property("view").toString(), QString("memory"));
+        QCOMPARE(backend.sortKey(), QString("cpu"));
+        QTest::keyClick(window, Qt::Key_Escape);
 
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');

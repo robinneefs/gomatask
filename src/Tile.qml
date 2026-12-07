@@ -14,6 +14,10 @@ Rectangle {
     property color tint
     property var values: []
     property real maximum: 100
+    property string view: "" // the hardware view this tile opens
+    property bool open: false // that view is showing
+    property bool browsing: false // some view is showing
+    signal expand()
     readonly property bool compact: backend.compact
     readonly property bool active: sortKey !== "" && backend.sortKey === sortKey
     readonly property int edge: compact ? 8 : 13
@@ -23,10 +27,18 @@ Rectangle {
     implicitHeight: compact ? 50 : 124
     radius: theme.radius
     color: theme.colors.dark_background || Qt.darker(theme.background, 1.2)
-    border.color: active ? Qt.alpha(tint, 0.55) : Qt.alpha(theme.foreground, hover.hovered && sortKey ? 0.18 : 0.07)
+    border.color: open ? tint : active && !browsing ? Qt.alpha(tint, 0.55)
+        : Qt.alpha(theme.foreground, hover.hovered ? 0.18 : 0.07)
 
-    HoverHandler { id: hover; cursorShape: tile.sortKey ? Qt.PointingHandCursor : Qt.ArrowCursor }
-    TapHandler { enabled: tile.sortKey !== ""; onTapped: if (!tile.active) backend.sortBy(tile.sortKey) }
+    HoverHandler { id: hover; cursorShape: tile.sortKey || tile.browsing ? Qt.PointingHandCursor : Qt.ArrowCursor }
+    // One click sorts the list, or with a view open, switches to this one.
+    TapHandler {
+        onTapped: point => {
+            if (expander.contains(expander.mapFromItem(tile, point.position))) return
+            if (tile.browsing) tile.expand()
+            else if (tile.sortKey && !tile.active) backend.sortBy(tile.sortKey)
+        }
+    }
 
     Graph {
         anchors.right: parent.right
@@ -77,6 +89,32 @@ Rectangle {
             font.pixelSize: tile.compact ? 10 : 11
             opacity: 0.55
             elide: Text.ElideRight
+        }
+    }
+
+    Rectangle {
+        id: expander
+        objectName: "expand-" + tile.view
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.margins: tile.compact ? 3 : 6
+        width: tile.compact ? 18 : 24
+        height: width
+        radius: Math.min(4, theme.radius)
+        color: Qt.alpha(theme.foreground, expandArea.containsMouse ? 0.14 : 0)
+
+        Label {
+            anchors.centerIn: parent
+            text: tile.open ? "\uf066" : "\uf065"
+            font.pixelSize: tile.compact ? 10 : 11
+            opacity: expandArea.containsMouse ? 1 : hover.hovered || tile.open ? 0.7 : 0.3
+        }
+        MouseArea {
+            id: expandArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: tile.expand()
         }
     }
 }

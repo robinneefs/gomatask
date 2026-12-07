@@ -23,6 +23,13 @@ ApplicationWindow {
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     readonly property color line: Qt.alpha(theme.foreground, 0.09)
     readonly property bool compact: backend.compact
+    // The hardware view standing where the list is, or "".
+    property string view: ""
+    readonly property bool listing: view === ""
+    function openView(name) {
+        view = view === name ? "" : name
+        if (listing) list.forceActiveFocus()
+    }
     readonly property bool wide: width >= 1000
     readonly property bool typing: search.activeFocus
     readonly property bool asking: confirm.visible || settings.visible || rowMenu.visible
@@ -72,7 +79,7 @@ ApplicationWindow {
     // doesn't, unless the desktop depends on it.
     function act(action, pid) {
         const info = backend.selected
-        if (info.id === undefined || !info.own || info.self || asking) return
+        if (!listing || info.id === undefined || !info.own || info.self || asking) return
         // The highlight stays on what is being asked about.
         backend.selectedId = info.id
         carryOut(action, backend.target(pid))
@@ -104,27 +111,32 @@ ApplicationWindow {
     Shortcut { sequence: "?"; enabled: !win.typing && !win.asking; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Q"; enabled: !win.typing && !win.asking; onActivated: Qt.quit() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
-    Shortcut { sequence: "/"; enabled: !win.typing && !win.asking; onActivated: search.forceActiveFocus() }
-    Shortcut { sequence: "Ctrl+F"; enabled: !win.asking; onActivated: search.forceActiveFocus() }
+    Shortcut { sequence: "/"; enabled: !win.typing && !win.asking; onActivated: { win.view = ""; search.forceActiveFocus() } }
+    Shortcut { sequence: "Ctrl+F"; enabled: !win.asking; onActivated: { win.view = ""; search.forceActiveFocus() } }
     Shortcut {
         sequence: "Escape"
         enabled: !win.asking && !help.visible
-        onActivated: { search.text = ""; list.forceActiveFocus() }
+        onActivated: { if (win.listing) search.text = ""; else win.view = ""; list.forceActiveFocus() }
     }
     Shortcut { sequence: "Space"; enabled: !win.typing && !win.asking; onActivated: backend.paused = !backend.paused }
-    Shortcut { sequence: "Down"; enabled: !win.asking; onActivated: { backend.selectOffset(1); list.reveal() } }
-    Shortcut { sequence: "Up"; enabled: !win.asking; onActivated: { backend.selectOffset(-1); list.reveal() } }
-    Shortcut { sequence: "S"; enabled: !win.typing && !win.asking; onActivated: win.act(backend.selected.suspended ? "resume" : "suspend", 0) }
-    Shortcut { sequence: "Delete"; enabled: !win.typing && !win.asking; onActivated: win.act("end", 0) }
-    Shortcut { sequence: "Shift+Delete"; enabled: !win.typing && !win.asking; onActivated: win.act("kill", 0) }
+    Shortcut { sequence: "Down"; enabled: !win.asking && win.listing; onActivated: { backend.selectOffset(1); list.reveal() } }
+    Shortcut { sequence: "Up"; enabled: !win.asking && win.listing; onActivated: { backend.selectOffset(-1); list.reveal() } }
+    Shortcut { sequence: "S"; enabled: !win.typing && !win.asking && win.listing; onActivated: win.act(backend.selected.suspended ? "resume" : "suspend", 0) }
+    Shortcut { sequence: "Delete"; enabled: !win.typing && !win.asking && win.listing; onActivated: win.act("end", 0) }
+    Shortcut { sequence: "Shift+Delete"; enabled: !win.typing && !win.asking && win.listing; onActivated: win.act("kill", 0) }
     Shortcut { sequence: "Tab"; enabled: !win.asking; onActivated: backend.view = backend.view === "all" ? "apps" : backend.view === "apps" ? "background" : "all" }
     Shortcut { sequence: "1"; enabled: !win.typing; onActivated: backend.sortBy("cpu") }
     Shortcut { sequence: "2"; enabled: !win.typing; onActivated: backend.sortBy("memory") }
     Shortcut { sequence: "3"; enabled: !win.typing; onActivated: backend.sortBy("gpu") }
     Shortcut { sequence: "4"; enabled: !win.typing; onActivated: backend.sortBy("disk") }
     Shortcut { sequence: "5"; enabled: !win.typing; onActivated: backend.sortBy("name") }
-    Shortcut { sequence: "Menu"; enabled: !win.asking; onActivated: win.openMenu(null) }
-    Shortcut { sequence: "Shift+F10"; enabled: !win.asking; onActivated: win.openMenu(null) }
+    Shortcut { sequence: "Ctrl+1"; enabled: !win.asking; onActivated: win.openView("cpu") }
+    Shortcut { sequence: "Ctrl+2"; enabled: !win.asking; onActivated: win.openView("memory") }
+    Shortcut { sequence: "Ctrl+3"; enabled: !win.asking; onActivated: win.openView("gpu") }
+    Shortcut { sequence: "Ctrl+4"; enabled: !win.asking; onActivated: win.openView("disk") }
+    Shortcut { sequence: "Ctrl+5"; enabled: !win.asking; onActivated: win.openView("network") }
+    Shortcut { sequence: "Menu"; enabled: !win.asking && win.listing; onActivated: win.openMenu(null) }
+    Shortcut { sequence: "Shift+F10"; enabled: !win.asking && win.listing; onActivated: win.openMenu(null) }
     Shortcut { sequence: "Ctrl+,"; enabled: !win.asking; onActivated: settings.open() }
 
     component Heading: Label {
@@ -242,6 +254,10 @@ ApplicationWindow {
 
                 Tile {
                     title: "CPU"
+                    view: "cpu"
+                    open: win.view === "cpu"
+                    browsing: !win.listing
+                    onExpand: win.openView("cpu")
                     sortKey: "cpu"
                     tint: theme.colors.blue || theme.accent
                     value: fmt.number(win.stats.cpu, 0)
@@ -252,6 +268,10 @@ ApplicationWindow {
                 }
                 Tile {
                     title: qsTr("MEMORY")
+                    view: "memory"
+                    open: win.view === "memory"
+                    browsing: !win.listing
+                    onExpand: win.openView("memory")
                     sortKey: "memory"
                     tint: theme.colors.magenta || theme.accent
                     value: fmt.number(win.stats.memoryTotal ? 100 * win.stats.memoryUsed / win.stats.memoryTotal : 0, 0)
@@ -261,6 +281,10 @@ ApplicationWindow {
                 }
                 Tile {
                     title: "GPU"
+                    view: "gpu"
+                    open: win.view === "gpu"
+                    browsing: !win.listing
+                    onExpand: win.openView("gpu")
                     sortKey: "gpu"
                     tint: theme.colors.green || theme.accent
                     value: win.stats.hasGpu ? fmt.number(win.stats.gpu, 0) : "—"
@@ -271,6 +295,10 @@ ApplicationWindow {
                 }
                 Tile {
                     title: qsTr("DISK")
+                    view: "disk"
+                    open: win.view === "disk"
+                    browsing: !win.listing
+                    onExpand: win.openView("disk")
                     sortKey: "disk"
                     unit: "MB/s"
                     tint: theme.colors.yellow || theme.accent
@@ -281,6 +309,10 @@ ApplicationWindow {
                 }
                 Tile {
                     title: qsTr("NETWORK")
+                    view: "network"
+                    open: win.view === "network"
+                    browsing: !win.listing
+                    onExpand: win.openView("network")
                     unit: "MB/s"
                     tint: theme.colors.cyan || theme.accent
                     value: fmt.number((win.stats.netDown || 0) / 1048576, 1)
@@ -297,8 +329,9 @@ ApplicationWindow {
                 Layout.rightMargin: win.compact ? 8 : 12
                 Layout.bottomMargin: win.compact ? 8 : 12
                 format: fmt
-                onShow: key => { backend.reveal(key); list.reveal() }
+                onShow: key => { win.view = ""; backend.reveal(key); list.reveal() }
                 onEnd: key => {
+                    win.view = ""
                     backend.reveal(key)
                     list.reveal()
                     if (backend.selectedId === key) win.act("end", 0)
@@ -307,7 +340,19 @@ ApplicationWindow {
 
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: win.line }
 
+            HardwareView {
+                objectName: "hardware"
+                visible: !win.listing
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                format: fmt
+                part: win.view
+                onClosed: { win.view = ""; list.forceActiveFocus() }
+                onShowApp: key => { win.view = ""; backend.reveal(key); list.forceActiveFocus() }
+            }
+
             RowLayout {
+                visible: win.listing
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: 0
@@ -561,14 +606,14 @@ ApplicationWindow {
                 }
                 Repeater {
                     model: [
-                        { keys: "/", action: qsTr("Filter") },
-                        { keys: "↑↓", action: qsTr("Select") },
-                        { keys: "Del", action: qsTr("End") },
-                        { keys: "?", action: qsTr("Shortcuts") }
+                        { keys: "/", action: qsTr("Filter"), list: true },
+                        { keys: "↑↓", action: qsTr("Select"), list: true },
+                        { keys: "Del", action: qsTr("End"), list: true },
+                        { keys: "?", action: qsTr("Shortcuts"), list: false }
                     ]
                     delegate: Row {
                         required property var modelData
-                        visible: win.width >= 860
+                        visible: win.width >= 860 && (win.listing || !modelData.list)
                         spacing: 6
                         Label { text: modelData.keys; font.pixelSize: 11; color: theme.accent }
                         Label { text: modelData.action; font.pixelSize: 11; opacity: 0.5 }
@@ -697,7 +742,8 @@ ApplicationWindow {
                     { keys: "Space", action: qsTr("Pause updates") },
                     { keys: "Tab", action: qsTr("All, apps or background") },
                     { keys: "1 – 5", action: qsTr("Sort by CPU, memory, GPU, disk or name") },
-                    { keys: "Esc", action: qsTr("Clear the filter") },
+                    { keys: "Ctrl 1–5", action: qsTr("CPU, memory, GPU, disk or network in detail") },
+                    { keys: "Esc", action: qsTr("Back to the list, or clear the filter") },
                     { keys: "Ctrl ,", action: qsTr("Settings") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "Q", action: qsTr("Quit") }
@@ -705,7 +751,7 @@ ApplicationWindow {
                 delegate: RowLayout {
                     required property var modelData
                     spacing: 24
-                    Label { Layout.preferredWidth: 64; text: modelData.keys; color: theme.accent; font.bold: true }
+                    Label { Layout.preferredWidth: 76; text: modelData.keys; color: theme.accent; font.bold: true }
                     Label { text: modelData.action }
                 }
             }

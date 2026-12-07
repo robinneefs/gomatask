@@ -33,7 +33,7 @@ bool interpreter(const QString &name) {
 
 } // namespace
 
-Sampler::Sampler(const QString &proc, const QString &sys) : m_proc(proc), m_sys(sys) {}
+Sampler::Sampler(const QString &proc, const QString &sys) : m_proc(proc), m_sys(sys), m_hardware(proc, sys) {}
 
 quint64 Sampler::startTime(int pid, const QString &proc) {
     const QList<QByteArray> fields = statFields(read(proc + '/' + QString::number(pid) + "/stat"));
@@ -47,6 +47,7 @@ Snapshot Sampler::sample(double seconds, bool processes) {
 
     if (!processes)
         return snapshot;
+    snapshot.hardware = m_hardware.sample(seconds);
 
     static const qint64 pageSize = sysconf(_SC_PAGESIZE);
     QHash<int, Previous> seen;

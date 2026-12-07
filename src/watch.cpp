@@ -36,11 +36,20 @@ QVariantMap parseGpu(const QByteArray &line) {
     const double usage = fields[0].trimmed().toDouble(&number);
     if (!number)
         return {};
-    return {{"gpu", usage},
-            {"gpuTemperature", fields[1].trimmed().toDouble()},
-            {"vramUsed", fields[2].trimmed().toDouble() * 1048576},
-            {"vramTotal", fields[3].trimmed().toDouble() * 1048576},
-            {"gpuWatts", fields[4].trimmed().toDouble()}};
+    QVariantMap result{{"gpu", usage},
+                       {"gpuTemperature", fields[1].trimmed().toDouble()},
+                       {"vramUsed", fields[2].trimmed().toDouble() * 1048576},
+                       {"vramTotal", fields[3].trimmed().toDouble() * 1048576},
+                       {"gpuWatts", fields[4].trimmed().toDouble()}};
+    // The app asks for more. "[N/A]" becomes -1.
+    const char *extra[] = {"gpuWattsLimit", "gpuFan", "gpuClock", "gpuMemoryClock", "gpuEncoder", "gpuDecoder"};
+    for (int i = 0; i < 6 && 5 + i < fields.size(); ++i) {
+        const double value = fields[5 + i].trimmed().toDouble(&number);
+        result.insert(extra[i], number ? value : -1.0);
+    }
+    if (fields.size() > 11)
+        result.insert("gpuName", QString::fromUtf8(fields[11].trimmed()));
+    return result;
 }
 
 QByteArray watchLine(const QVariantMap &stats, const Backend *backend) {

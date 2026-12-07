@@ -13,6 +13,10 @@ omarchy-shell shell rescanPlugins
 omarchy plugin enable ggenie.gomatask
 ```
 
+## Hardware views
+
+The corner button on a tile (or `Ctrl+1` to `Ctrl+5`) shows that part in detail: every CPU thread, where memory is, the graphics card, each drive and each network link. With a view open, clicking another tile switches to it.
+
 ## Keys
 
 | Key | Does |

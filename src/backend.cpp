@@ -89,7 +89,8 @@ void Backend::queryTools() {
             process.start(program, arguments);
     };
     start(m_gpuQuery, m_options.nvidiaSmi,
-          {"--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw",
+          {"--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw,"
+           "power.limit,fan.speed,clocks.gr,clocks.mem,utilization.encoder,utilization.decoder,name",
            "--format=csv,noheader,nounits"});
     start(m_gpuMonitor, m_options.nvidiaSmi, {"pmon", "-c", "1", "-s", "um"});
     start(m_windowQuery, m_options.hyprctl, {"clients", "-j"});
@@ -152,6 +153,7 @@ void Backend::apply(const Snapshot &snapshot) {
                {"netDown", t.netDown}, {"netUp", t.netUp}, {"uptime", t.uptime},
                {"hasGpu", !m_gpu.isEmpty()}};
     m_stats.insert(m_gpu);
+    readHardware();
 
     const QList<QPair<QString, double>> series{
         {"cpu", t.cpu},
@@ -493,6 +495,49 @@ void Backend::watchForHogs() {
         m_hogs = hogs;
         emit hogsChanged();
     }
+}
+
+// The snapshot's parts, with their last two minutes and the apps that use most.
+void Backend::readHardware() {
+    m_hardware = m_snapshot.hardware;
+    QVariantMap history;
+    auto keep = [&](const QString &key, double value) {
+        QVariantList list = m_hardwareHistory.value(key).toList();
+        push(list, value);
+        history.insert(key, list);
+    };
+    for (const QVariant &entry : m_hardware.value("threads").toList()) {
+        const QVariantMap thread = entry.toMap();
+        keep("thread " + thread.value("index").toString(), thread.value("usage").toDouble());
+    }
+    for (const QVariant &entry : m_hardware.value("disks").toList()) {
+        const QVariantMap disk = entry.toMap();
+        keep("read " + disk.value("name").toString(), disk.value("read").toDouble());
+        keep("write " + disk.value("name").toString(), disk.value("write").toDouble());
+    }
+    for (const QVariant &entry : m_hardware.value("networks").toList()) {
+        const QVariantMap network = entry.toMap();
+        keep("down " + network.value("name").toString(), network.value("down").toDouble());
+        keep("up " + network.value("name").toString(), network.value("up").toDouble());
+    }
+    keep("vram", m_gpu.value("vramUsed").toDouble());
+    keep("watts", m_gpu.value("gpuWatts").toDouble());
+    keep("gpuTemperature", m_gpu.value("gpuTemperature").toDouble());
+    m_hardwareHistory = history;
+    m_hardware.insert("history", history);
+    m_hardware.insert("volumes", Hardware::volumes());
+
+    auto top = [this](qint64 Row::*field) {
+        QVector<Row> rows = m_all;
+        std::stable_sort(rows.begin(), rows.end(), [field](const Row &a, const Row &b) { return a.*field > b.*field; });
+        QVariantList result;
+        for (int i = 0; i < std::min<int>(8, rows.size()) && rows[i].*field > 0; ++i)
+            result << QVariantMap{{"key", rows[i].id}, {"name", rows[i].name}, {"icon", rows[i].icon},
+                                  {"value", double(rows[i].*field)}};
+        return result;
+    };
+    m_hardware.insert("topMemory", top(&Row::memory));
+    m_hardware.insert("topVram", top(&Row::vram));
 }
 
 QVariantMap Backend::limits() const {

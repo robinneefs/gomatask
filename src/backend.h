@@ -19,6 +19,7 @@ class Backend : public QObject {
     Q_PROPERTY(ProcessModel *processes READ processes CONSTANT)
     Q_PROPERTY(QVariantMap stats READ stats NOTIFY updated)
     Q_PROPERTY(QVariantMap history READ history NOTIFY updated)
+    Q_PROPERTY(QVariantMap hardware READ hardware NOTIFY updated)
     Q_PROPERTY(QVariantMap selected READ selected NOTIFY selectedChanged)
     Q_PROPERTY(QString selectedId READ selectedId WRITE select NOTIFY selectedChanged)
     Q_PROPERTY(QString filter READ filter WRITE setFilter NOTIFY viewChanged)
@@ -52,6 +53,7 @@ public:
     ProcessModel *processes() { return &m_model; }
     QVariantMap stats() const { return m_stats; }
     QVariantMap history() const { return m_history; }
+    QVariantMap hardware() const { return m_hardware; }
     QVariantMap selected() const;
     QString selectedId() const { return m_selected; }
     QString filter() const { return m_filter; }
@@ -114,6 +116,7 @@ private:
     void setError(const QString &error);
     void setLimits(const warnings::Limits &limits);
     void watchForHogs();
+    void readHardware();
     const Row *selectedRow() const;
 
     Options m_options;
@@ -134,6 +137,8 @@ private:
     QVariantMap m_gpu;
     QVariantMap m_stats;
     QVariantMap m_history;
+    QVariantMap m_hardware;
+    QVariantMap m_hardwareHistory;
 
     QProcess m_gpuQuery;
     QProcess m_gpuMonitor;

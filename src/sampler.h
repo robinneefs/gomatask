@@ -3,7 +3,10 @@
 #include <QHash>
 #include <QString>
 #include <QStringList>
+#include <QVariantMap>
 #include <QVector>
+
+#include "hardware.h"
 
 // One process, as read from /proc.
 struct Proc {
@@ -38,6 +41,7 @@ struct Totals {
 struct Snapshot {
     Totals totals;
     QVector<Proc> processes; // kernel threads left out
+    QVariantMap hardware;    // see Hardware::sample
 };
 
 // Reads /proc and /sys, and turns the counters into rates between two calls.
@@ -64,6 +68,7 @@ private:
 
     QString m_proc;
     QString m_sys;
+    Hardware m_hardware;
     QHash<int, Previous> m_previous;
     quint64 m_cpuTotal = 0;
     quint64 m_cpuIdle = 0;
