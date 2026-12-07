@@ -28,14 +28,14 @@ QString socketPath() {
     return QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + "/gomatask.sock";
 }
 
-// Hands a row id to a window that is already open.
-int select(int argc, char *argv[]) {
+// Hands a message to a window that is already open: a row id, or "processes".
+int tell(int argc, char *argv[], const char *message) {
     QCoreApplication app(argc, argv);
     QLocalSocket socket;
     socket.connectToServer(socketPath());
     if (!socket.waitForConnected(500))
         return 1;
-    socket.write(QByteArray(argv[2]) + '\n');
+    socket.write(QByteArray(message) + '\n');
     return socket.waitForBytesWritten(500) ? 0 : 1;
 }
 
@@ -43,7 +43,10 @@ int select(int argc, char *argv[]) {
 
 int main(int argc, char *argv[]) {
     if (argc == 3 && std::strcmp(argv[1], "select") == 0)
-        return select(argc, argv);
+        return tell(argc, argv, argv[2]);
+    // For a shortcut that should always land on the list.
+    if (argc == 2 && std::strcmp(argv[1], "processes") == 0)
+        return tell(argc, argv, "processes");
 
     QGuiApplication app(argc, argv);
     app.setApplicationName("gomatask");
@@ -77,7 +80,11 @@ int main(int argc, char *argv[]) {
     if (engine.rootObjects().isEmpty())
         return 1;
 
+    // The list, whichever tab was open last.
+    auto showList = [&engine] { engine.rootObjects().constFirst()->setProperty("view", QString()); };
     const qsizetype at = app.arguments().indexOf("--select");
+    if (at > 0 || app.arguments().contains("--processes"))
+        showList();
     if (at > 0)
         backend.reveal(app.arguments().value(at + 1));
 
@@ -90,11 +97,14 @@ int main(int argc, char *argv[]) {
         QLocalServer::removeServer(socketPath());
         server.listen(socketPath());
     }
-    QObject::connect(&server, &QLocalServer::newConnection, &app, [&server, &backend] {
+    QObject::connect(&server, &QLocalServer::newConnection, &app, [&server, &backend, showList] {
         QLocalSocket *socket = server.nextPendingConnection();
-        QObject::connect(socket, &QLocalSocket::readyRead, socket, [socket, &backend] {
+        QObject::connect(socket, &QLocalSocket::readyRead, socket, [socket, &backend, showList] {
             if (socket->canReadLine()) {
-                backend.reveal(QString::fromLatin1(socket->readLine(64).trimmed()));
+                const QString message = QString::fromLatin1(socket->readLine(64).trimmed());
+                showList();
+                if (message != "processes")
+                    backend.reveal(message);
                 socket->disconnectFromServer();
             }
         });
