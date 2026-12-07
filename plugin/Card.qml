@@ -315,6 +315,38 @@ Column {
     }
   }
 
+  // One of a few, with its name in front.
+  component Pick: Item {
+    id: pick
+    property alias text: caption.text
+    property var choices: []
+    property string current
+    signal picked(string key)
+    width: parent ? parent.width : 0
+    height: Style.space(32)
+
+    Words {
+      id: caption
+      x: Style.space(8)
+      anchors.verticalCenter: parent.verticalCenter
+    }
+    Row {
+      anchors.right: parent.right
+      anchors.rightMargin: Style.space(6)
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: Style.space(3)
+      Repeater {
+        model: pick.choices
+        Press {
+          required property string modelData
+          text: root.strings.t("pick." + modelData)
+          on: pick.current === modelData
+          onClicked: pick.picked(modelData)
+        }
+      }
+    }
+  }
+
   // The choice of readings and how they look.
   Column {
     visible: root.widget.customizing
@@ -360,6 +392,18 @@ Column {
           text: root.strings.t("hot").arg(root.widget.hotAt)
           checked: root.widget.hotTemperatures
           onToggled: root.widget.store("hotTemperatures", !root.widget.hotTemperatures)
+        }
+        Pick {
+          text: root.strings.t("divider")
+          choices: ["none", "line", "dot"]
+          current: root.widget.divider
+          onPicked: key => root.widget.store("divider", key)
+        }
+        Pick {
+          text: root.strings.t("spacing")
+          choices: ["tight", "normal", "roomy"]
+          current: root.widget.density
+          onPicked: key => root.widget.store("spacing", key)
         }
       }
     }

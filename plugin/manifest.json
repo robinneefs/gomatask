@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "ggenie.gomatask",
   "name": "GomaTask",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "ggenie",
   "license": "MIT",
   "description": "CPU, GPU, memory and more in the bar, with the busiest apps a click away",
@@ -39,6 +39,28 @@
         "type": "boolean",
         "label": "Show temperatures when hot",
         "defaultValue": true
+      },
+      {
+        "key": "divider",
+        "type": "enum",
+        "label": "Dividers",
+        "options": [
+          "none",
+          "line",
+          "dot"
+        ],
+        "defaultValue": "none"
+      },
+      {
+        "key": "spacing",
+        "type": "enum",
+        "label": "Spacing",
+        "options": [
+          "tight",
+          "normal",
+          "roomy"
+        ],
+        "defaultValue": "normal"
       }
     ]
   }

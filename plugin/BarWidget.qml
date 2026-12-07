@@ -8,7 +8,7 @@ import qs.Ui
 BarWidget {
   id: root
   moduleName: "ggenie.gomatask"
-  implicitWidth: vertical ? barSize : content.implicitWidth + Style.space(14)
+  implicitWidth: vertical ? barSize : content.implicitWidth + Style.space(17)
   implicitHeight: vertical ? content.implicitHeight + Style.space(10) : barSize
 
   property var service: bar && bar.shell ? bar.shell.serviceFor(moduleName) : null
@@ -43,6 +43,14 @@ BarWidget {
   readonly property bool icons: option("icons", false) === true
   readonly property bool hotTemperatures: option("hotTemperatures", true) === true
   readonly property int hotAt: 80
+  readonly property string divider: choice("divider", ["none", "line", "dot"], "none")
+  readonly property string density: choice("spacing", ["tight", "normal", "roomy"], "normal")
+  function choice(name, allowed, fallback) {
+    const value = option(name, fallback)
+    return allowed.indexOf(value) >= 0 ? value : fallback
+  }
+  // The room between two parts; within one it is always less than this.
+  readonly property int partGap: Style.space(density === "tight" ? 11 : density === "roomy" ? 22 : 16)
 
   function groupOf(id) {
     const found = groups.find(group => group.members.indexOf(id) >= 0)
@@ -70,13 +78,14 @@ BarWidget {
 
   // The bar's parts, each with its readings. Temperatures that aren't chosen
   // join their part while they run hot.
+  // Plain flags, so the bar is rebuilt when one flips and not on every reading.
+  readonly property bool cpuHot: hotTemperatures && stats.cpuTemperature >= hotAt
+  readonly property bool gpuHot: hotTemperatures && stats.gpuTemperature >= hotAt
   readonly property var shown: {
     const list = readings.slice()
-    if (hotTemperatures) {
-      for (const id of ["cpuTemperature", "gpuTemperature"])
-        if (stats[id] >= hotAt && !list.some(entry => entry.id === id))
-          list.push({ id: id, graph: false })
-    }
+    for (const id of [cpuHot ? "cpuTemperature" : "", gpuHot ? "gpuTemperature" : ""])
+      if (id && !list.some(entry => entry.id === id))
+        list.push({ id: id, graph: false })
     const result = []
     for (const entry of clean(list)) {
       const group = groupOf(entry.id)
@@ -88,8 +97,9 @@ BarWidget {
 
   // The same color for each part of the machine as in the app.
   function tint(id) {
-    const name = id === "cpu" || id === "cpuTemperature" ? "blue" : id === "gpu" || id === "gpuTemperature" || id === "vram" ? "green"
-      : id === "memory" ? "magenta" : id === "network" ? "cyan" : "yellow"
+    const group = groupOf(id)
+    const name = group === "cpu" ? "blue" : group === "gpu" ? "green" : group === "memory" ? "magenta"
+      : group === "network" ? "cyan" : "yellow"
     return (service && service.palette[name]) || (preview && preview.palette && preview.palette[name]) || Commons.Color.accent
   }
 
@@ -127,11 +137,8 @@ BarWidget {
     if (id === "network") return rate((stats.netDown || 0) + (stats.netUp || 0))
     return rate((stats.diskRead || 0) + (stats.diskWrite || 0))
   }
-  // The widest each value gets, so the bar doesn't shift as numbers change.
-  function widest(id) {
-    return id === "vram" || id === "memoryUsed" ? "88.8 GB" : id === "network" || id === "disk" ? "888 MB/s"
-      : id === "gpuPower" ? "888 W" : id === "cpuTemperature" || id === "gpuTemperature" ? "88°" : "88%"
-  }
+  // On the bar a unit sits against its number, to save room.
+  function barValue(id) { return value(id).replace(/ (?=GB|MB|W$)/, "") }
   function alarming(id) {
     if (id === "cpuTemperature" || id === "gpuTemperature") return stats[id] >= hotAt
     if (id === "memory" || id === "memoryUsed") return memoryShare() >= 90
@@ -213,23 +220,46 @@ BarWidget {
   Grid {
     id: content
     anchors.centerIn: parent
-    columns: root.vertical ? 1 : root.shown.length
-    columnSpacing: Style.space(19)
-    rowSpacing: Style.space(8)
+    columns: root.vertical ? 1 : Math.max(1, root.shown.length)
     horizontalItemAlignment: Grid.AlignHCenter
     verticalItemAlignment: Grid.AlignVCenter
 
     Repeater {
       model: root.shown
       Grid {
-        id: part
+        id: slot
         required property var modelData
-        readonly property bool alarmed: modelData.items.some(entry => root.alarming(entry.id))
-        columns: root.vertical ? 1 : modelData.items.length + 1
-        columnSpacing: Style.space(5)
-        rowSpacing: Style.space(2)
+        required property int index
+        columns: root.vertical ? 1 : 2
         horizontalItemAlignment: Grid.AlignHCenter
         verticalItemAlignment: Grid.AlignVCenter
+
+        // The space before every part but the first, with the divider, if
+        // any, in its middle.
+        Item {
+          visible: slot.index > 0
+          implicitWidth: root.vertical ? root.barSize : root.partGap + (root.divider === "none" ? 0 : Style.space(4))
+          implicitHeight: root.vertical ? root.partGap : Style.space(16)
+
+          Rectangle {
+            anchors.centerIn: parent
+            visible: root.divider !== "none"
+            width: root.divider === "dot" ? Style.space(3) : root.vertical ? Math.round(root.barSize * 0.5) : 1
+            height: root.divider === "dot" ? width : root.vertical ? 1 : Style.space(12)
+            radius: root.divider === "dot" ? width / 2 : 0
+            color: Qt.alpha(root.plain, root.divider === "dot" ? 0.45 : 0.25)
+          }
+        }
+
+        Grid {
+          id: part
+          readonly property var modelData: slot.modelData
+          readonly property bool alarmed: modelData.items.some(entry => root.alarming(entry.id))
+          columns: root.vertical ? 1 : modelData.items.length + 1
+          columnSpacing: Style.space(6)
+          rowSpacing: Style.space(2)
+          horizontalItemAlignment: Grid.AlignHCenter
+          verticalItemAlignment: Grid.AlignVCenter
 
         // One name or icon for all of this part's readings. An upright bar
         // has room for the icon only.
@@ -286,25 +316,26 @@ BarWidget {
             Text {
               id: figure
               anchors.verticalCenter: parent.verticalCenter
-              width: root.vertical ? implicitWidth : metrics.advanceWidth
+              // Grows at once, and shrinks only after staying short a while,
+              // so the bar doesn't twitch as a number gains and loses a digit.
+              property real held: 0
+              width: root.vertical ? implicitWidth : Math.max(held, implicitWidth)
+              onImplicitWidthChanged: {
+                if (implicitWidth >= held) { held = implicitWidth; shrink.stop() }
+                else if (!shrink.running) shrink.start()
+              }
+              Timer { id: shrink; interval: 20000; onTriggered: figure.held = figure.implicitWidth }
               horizontalAlignment: root.vertical ? Text.AlignHCenter : Text.AlignLeft
               textFormat: Text.PlainText
               // A narrow upright bar has room for the number alone.
-              text: root.vertical ? root.value(reading.modelData.id).replace(/ ?(%|GB|MB\/s|W)$/, "") : root.value(reading.modelData.id)
+              text: root.vertical ? root.value(reading.modelData.id).replace(/ ?(%|GB|MB\/s|W)$/, "") : root.barValue(reading.modelData.id)
               color: reading.alarmed ? root.urgent : root.plain
               font.family: root.bar ? root.bar.fontFamily : Style.font.family
               font.pixelSize: Style.font.body
-
-              TextMetrics {
-                id: metrics
-                font: figure.font
-                // What it shows now, but never narrower than usual for it.
-                text: root.value(reading.modelData.id).length > root.widest(reading.modelData.id).length
-                  ? root.value(reading.modelData.id) : root.widest(reading.modelData.id)
-              }
             }
           }
         }
+      }
       }
     }
   }

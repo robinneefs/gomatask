@@ -19,5 +19,13 @@
   "colors": "Colored labels and graphs",
   "icons": "Icons instead of names",
   "reading.gpuPower": "Power draw",
-  "reading.memoryUsed": "Gigabytes used"
+  "reading.memoryUsed": "Gigabytes used",
+  "divider": "Dividers",
+  "spacing": "Spacing",
+  "pick.none": "None",
+  "pick.line": "Line",
+  "pick.dot": "Dot",
+  "pick.tight": "Tight",
+  "pick.normal": "Normal",
+  "pick.roomy": "Roomy"
 }

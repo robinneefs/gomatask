@@ -11,12 +11,21 @@ Item {
   property string family
   property int size: 14
 
-  implicitWidth: card ? size : label.implicitWidth
-  implicitHeight: card ? size : label.implicitHeight
+  // One box for every icon, so each sits the same distance from what follows.
+  implicitWidth: size
+  implicitHeight: size
+
+  // A glyph may paint past its advance, so it is centered by what it paints.
+  TextMetrics {
+    id: ink
+    font: label.font
+    text: icon.glyph
+  }
 
   Text {
     id: label
-    anchors.centerIn: parent
+    x: Math.round((icon.width - ink.tightBoundingRect.width) / 2 - ink.tightBoundingRect.x)
+    anchors.verticalCenter: parent.verticalCenter
     visible: !icon.card
     textFormat: Text.PlainText
     text: icon.glyph
