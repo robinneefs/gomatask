@@ -123,7 +123,8 @@ ApplicationWindow {
     Shortcut { sequence: "3"; enabled: !win.typing; onActivated: backend.sortBy("gpu") }
     Shortcut { sequence: "4"; enabled: !win.typing; onActivated: backend.sortBy("disk") }
     Shortcut { sequence: "5"; enabled: !win.typing; onActivated: backend.sortBy("name") }
-    Shortcut { sequences: ["Menu", "Shift+F10"]; enabled: !win.asking; onActivated: win.openMenu(null) }
+    Shortcut { sequence: "Menu"; enabled: !win.asking; onActivated: win.openMenu(null) }
+    Shortcut { sequence: "Shift+F10"; enabled: !win.asking; onActivated: win.openMenu(null) }
     Shortcut { sequence: "Ctrl+,"; enabled: !win.asking; onActivated: settings.open() }
 
     component Heading: Label {
