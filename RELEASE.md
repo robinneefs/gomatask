@@ -8,6 +8,7 @@
   - Hidden (parked or on another workspace): about 0.15%; only the graph totals are read.
 - [ ] Check a slower machine or laptop, and a session of several hours.
 - [ ] Try the two password prompts for real: raising a priority, and **Look with my password** for a system port such as 53.
+- [ ] Updates: `omarchy plugin update` leaves the running shell on the old widget until `omarchy restart shell`. Say so in the GomaBar README, or find a way to reload it.
 - [ ] Enable the GomaTask plugin through `omarchy plugin add` on a clean setup.
 - [ ] Try AMD or Intel graphics and a laptop battery on real hardware.
 - [ ] Screenshots and `preview.png` for both listings.
