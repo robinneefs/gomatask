@@ -285,6 +285,8 @@ BarWidget {
           PartIcon {
             id: symbol
             anchors.centerIn: parent
+            // Level with the numbers, which sit low in their line.
+            anchors.verticalCenterOffset: 2
             visible: root.icons
             card: part.modelData.id === "gpu"
             glyph: root.icon(heading.first)
