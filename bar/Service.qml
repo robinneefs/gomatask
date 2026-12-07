@@ -28,6 +28,7 @@ Item {
     id: builder
     program: "gomabar"
     title: "GomaBar"
+    restartsShell: true
     icon: root.local("icon.svg")
     script: root.local("build-plugin")
     source: root.local(".").replace(/\/$/, "")

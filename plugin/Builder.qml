@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 
 // Builds this plugin's program once it is enabled, and again after each
@@ -13,6 +14,10 @@ Item {
   property string source    // the folder with CMakeLists.txt
   property string icon      // for its notifications
   property bool ready: false
+  // The shell keeps running the QML it already loaded, so a widget updated
+  // under it needs a restart to show the new one.
+  property bool restartsShell: false
+  property bool updated: false // seen to change while running
 
   signal built()
 
@@ -29,7 +34,7 @@ Item {
     path: root.source + "/.git/logs/HEAD"
     watchChanges: true
     printErrors: false
-    onFileChanged: settle.restart()
+    onFileChanged: { root.updated = true; settle.restart() }
   }
   Timer { id: settle; interval: 1500; onTriggered: root.check() }
 
@@ -53,7 +58,12 @@ Item {
     stderr: StdioCollector { id: errors; waitForEnd: true }
     onRunningChanged: if (running) root.notify(root.title, "Building. This takes about a minute.")
     onExited: code => {
-      if (code === 0) { root.ready = true; root.built(); root.notify(root.title, "Ready.") }
+      if (code === 0) {
+        root.ready = true
+        root.built()
+        if (root.updated && root.restartsShell) restart.running = true
+        else root.notify(root.title, "Ready.")
+      }
       else if (code === 3) tools.running = true
       else if (code !== 4) root.notify(root.title + " could not be built", errors.text.trim().split("\n").slice(-3).join("\n"))
     }
@@ -75,6 +85,17 @@ Item {
   }
 
   Process { id: terminal; onExited: root.check() }
+
+  // Asked, not done: restarting blinks the whole bar.
+  Process {
+    id: restart
+    command: ["notify-send", "--app-name=" + root.title, "--icon=" + root.icon, "--wait", "--action=restart=Restart bar",
+              root.title + " was updated", "Restart the bar to see the new version."]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: if (text.trim() === "restart") Quickshell.execDetached(["omarchy", "restart", "shell"])
+    }
+  }
 
   Component { id: notifier; Process { onExited: destroy() } }
 }
