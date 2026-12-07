@@ -3,10 +3,13 @@
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
 
@@ -16,12 +19,49 @@
 #include "backend.h"
 #include "theme.h"
 #include "translator.h"
+#include "warnings.h"
 #include "watch.h"
+
+namespace {
+
+QString socketPath() {
+    return QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + "/gomatask.sock";
+}
+
+// Hands a row id to a window that is already open.
+int select(int argc, char *argv[]) {
+    QCoreApplication app(argc, argv);
+    QLocalSocket socket;
+    socket.connectToServer(socketPath());
+    if (!socket.waitForConnected(500))
+        return 1;
+    socket.write(QByteArray(argv[2]) + '\n');
+    return socket.waitForBytesWritten(500) ? 0 : 1;
+}
+
+// Stops warnings about a program, for the bar widget.
+int ignore(int argc, char *argv[]) {
+    QCoreApplication app(argc, argv);
+    const QString settings = Backend::defaultSettings();
+    warnings::Limits limits = warnings::Limits::load(settings);
+    const QString process = QString::fromLocal8Bit(argv[2]);
+    if (!limits.ignored.contains(process)) {
+        limits.ignored << process;
+        limits.save(settings);
+    }
+    return 0;
+}
+
+} // namespace
 
 int main(int argc, char *argv[]) {
     // The bar widget's readings need no window or display.
     if (argc > 1 && std::strcmp(argv[1], "watch") == 0)
         return watch(argc, argv);
+    if (argc == 3 && std::strcmp(argv[1], "select") == 0)
+        return select(argc, argv);
+    if (argc == 3 && std::strcmp(argv[1], "ignore") == 0)
+        return ignore(argc, argv);
 
     QGuiApplication app(argc, argv);
     app.setApplicationName("gomatask");
@@ -52,6 +92,30 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
+
+    const qsizetype at = app.arguments().indexOf("--select");
+    if (at > 0)
+        backend.reveal(app.arguments().value(at + 1));
+
+    // The bar widget's warnings point an open window at an app. A first window
+    // keeps the socket; a second one leaves it alone.
+    QLocalServer server;
+    QLocalSocket probe;
+    probe.connectToServer(socketPath());
+    if (!probe.waitForConnected(100)) {
+        QLocalServer::removeServer(socketPath());
+        server.listen(socketPath());
+    }
+    QObject::connect(&server, &QLocalServer::newConnection, &app, [&server, &backend] {
+        QLocalSocket *socket = server.nextPendingConnection();
+        QObject::connect(socket, &QLocalSocket::readyRead, socket, [socket, &backend] {
+            if (socket->canReadLine()) {
+                backend.reveal(QString::fromLatin1(socket->readLine(64).trimmed()));
+                socket->disconnectFromServer();
+            }
+        });
+        QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
+    });
 
     // `omarchy agent look app` runs the app offscreen with these set, to see
     // the window without a display: size it to OMARCHY_LOOK_SIZE when given,

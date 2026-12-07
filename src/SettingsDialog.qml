@@ -5,6 +5,7 @@ import QtQuick.Layouts
 // Every choice the app remembers.
 Dialog {
     id: dialog
+    readonly property var limits: backend.limits
 
     modal: true
     focus: true
@@ -16,8 +17,48 @@ Dialog {
         radius: theme.radius
     }
 
+    component Card: Rectangle {
+        radius: Math.min(5, theme.radius)
+        color: Qt.alpha(theme.foreground, 0.045)
+        border.color: Qt.alpha(theme.foreground, 0.08)
+        Layout.fillWidth: true
+    }
+
+    component SwitchRow: Item {
+        id: row
+        property string title
+        property string detail
+        property bool checked
+        signal toggled()
+        Layout.fillWidth: true
+        implicitHeight: 40
+
+        RowLayout {
+            anchors.fill: parent
+            spacing: 14
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 3
+                Label { text: row.title }
+                Label {
+                    Layout.fillWidth: true
+                    text: row.detail
+                    font.pixelSize: 11
+                    opacity: 0.55
+                    elide: Text.ElideRight
+                }
+            }
+            ToggleMark { checked: row.checked }
+        }
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: row.toggled()
+        }
+    }
+
     contentItem: ColumnLayout {
-        spacing: 14
+        spacing: 12
         focus: true
         LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
@@ -25,53 +66,89 @@ Dialog {
 
         Label { text: qsTr("Settings"); font.pixelSize: 17 }
 
-        Rectangle {
-            Layout.fillWidth: true
+        Card {
             implicitHeight: 62
-            radius: Math.min(5, theme.radius)
-            color: Qt.alpha(theme.foreground, 0.045)
-            border.color: Qt.alpha(theme.foreground, 0.08)
-
-            RowLayout {
+            SwitchRow {
                 anchors.fill: parent
                 anchors.leftMargin: 14
                 anchors.rightMargin: 14
-                spacing: 14
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 3
-                    Label { text: qsTr("Compact layout") }
-                    Label {
-                        Layout.fillWidth: true
-                        text: qsTr("Smaller rows and more columns")
-                        font.pixelSize: 11
-                        opacity: 0.55
-                        wrapMode: Text.Wrap
-                    }
-                }
-                Rectangle {
-                    implicitWidth: 40
-                    implicitHeight: 22
-                    radius: theme.radius > 0 ? height / 2 : 0
-                    color: backend.compact ? Qt.alpha(theme.accent, 0.35) : Qt.alpha(theme.foreground, 0.1)
-                    border.color: backend.compact ? theme.accent : Qt.alpha(theme.foreground, 0.2)
-
-                    Rectangle {
-                        y: 3
-                        x: backend.compact ? parent.width - width - 3 : 3
-                        width: 16
-                        height: 16
-                        radius: theme.radius > 0 ? 8 : 0
-                        color: backend.compact ? theme.accent : Qt.alpha(theme.foreground, 0.65)
-                        Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                    }
-                }
+                anchors.topMargin: 11
+                anchors.bottomMargin: 11
+                title: qsTr("Compact layout")
+                detail: qsTr("Smaller rows and more columns")
+                checked: backend.compact
+                onToggled: backend.compact = !backend.compact
             }
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: backend.compact = !backend.compact
+        }
+
+        Card {
+            implicitHeight: warnings.implicitHeight + 22
+            ColumnLayout {
+                id: warnings
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 11
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                spacing: 6
+
+                SwitchRow {
+                    objectName: "warningsSwitch"
+                    title: qsTr("Warnings")
+                    detail: qsTr("About apps that keep using too much")
+                    checked: dialog.limits.enabled
+                    onToggled: backend.setLimit("enabled", !dialog.limits.enabled)
+                }
+                Stepper {
+                    visible: dialog.limits.enabled
+                    label: qsTr("CPU above")
+                    shown: dialog.limits.cpu + "%"
+                    value: dialog.limits.cpu
+                    from: 5
+                    to: 95
+                    step: 5
+                    onChanged: value => backend.setLimit("cpu", value)
+                }
+                Stepper {
+                    visible: dialog.limits.enabled
+                    label: qsTr("Memory above")
+                    shown: dialog.limits.memory + " GB"
+                    value: dialog.limits.memory
+                    from: 1
+                    to: 64
+                    onChanged: value => backend.setLimit("memory", value)
+                }
+                Stepper {
+                    visible: dialog.limits.enabled
+                    label: qsTr("For at least")
+                    shown: qsTr("%1 min").arg(dialog.limits.minutes)
+                    value: dialog.limits.minutes
+                    from: 1
+                    to: 30
+                    onChanged: value => backend.setLimit("minutes", value)
+                }
+                Label {
+                    visible: dialog.limits.enabled && dialog.limits.ignored.length > 0
+                    Layout.topMargin: 4
+                    text: qsTr("Ignored apps")
+                    font.pixelSize: 11
+                    opacity: 0.55
+                }
+                Flow {
+                    visible: dialog.limits.enabled && dialog.limits.ignored.length > 0
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Repeater {
+                        model: dialog.limits.ignored
+                        ActionButton {
+                            required property string modelData
+                            implicitHeight: 26
+                            text: modelData + "  ✕"
+                            onClicked: backend.unignore(modelData)
+                        }
+                    }
+                }
             }
         }
 

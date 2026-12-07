@@ -20,6 +20,7 @@
 #include "grouping.h"
 #include "theme.h"
 #include "translator.h"
+#include "warnings.h"
 #include "watch.h"
 
 namespace {
@@ -173,6 +174,7 @@ Backend::Options offline() {
     options.hyprctl.clear();
     options.interval = 0;
     options.settings.clear();
+    options.shared.clear();
     return options;
 }
 
@@ -271,6 +273,52 @@ private slots:
         const QJsonObject object = QJsonDocument::fromJson(line).object();
         QCOMPARE(object["apps"].toArray().size(), 2);
         QCOMPARE(object["apps"].toArray().first()["name"].toString(), QString("alpha-gt"));
+    }
+
+    void warnsOnlyWhenSomethingLasts() {
+        warnings::Limits limits;
+        limits.minutes = 1;
+        warnings::Tracker tracker;
+        auto step = [&](double cpu) {
+            return tracker.update({{"1:1", "render", "Render", cpu, 0}}, 20, limits);
+        };
+        QVERIFY(step(60).isEmpty());
+        QVERIFY(step(60).isEmpty());
+        QCOMPARE(step(60).size(), 1);
+        // One quiet moment hides it without forgetting; two end it.
+        QVERIFY(step(1).isEmpty());
+        QCOMPARE(step(60).first().toMap().value("kind").toString(), QString("cpu"));
+        QVERIFY(step(1).isEmpty());
+        QVERIFY(step(1).isEmpty());
+        QVERIFY(step(60).isEmpty());
+
+        limits.minutes = 0;
+        QCOMPARE(tracker.update({{"2:2", "big", "Big", 0, qint64(9) << 30}}, 10, limits).size(), 1);
+        limits.ignored = {"big"};
+        QVERIFY(tracker.update({{"2:2", "big", "Big", 0, qint64(9) << 30}}, 10, limits).isEmpty());
+    }
+
+    void showsAndIgnoresWhatTheReaderFound() {
+        QTemporaryDir dir;
+        Backend::Options options = offline();
+        options.settings = dir.filePath("settings.ini");
+        options.shared = dir.filePath("warnings.json");
+        warnings::write(options.shared, {QVariantMap{{"key", "100000002:1"}, {"process", "beta-gt"}, {"kind", "cpu"},
+                                                     {"value", 40}, {"seconds", 400}},
+                                         QVariantMap{{"key", "5:5"}, {"process", "gone"}}});
+        Backend backend(options);
+        backend.setFilter("alpha");
+        backend.apply(sample(50, 10));
+        QCOMPARE(backend.hogs().size(), 1);
+        QCOMPARE(backend.hogs().first().toMap().value("name").toString(), QString("beta-gt"));
+
+        backend.reveal("100000002:1");
+        QCOMPARE(backend.filter(), QString());
+        QCOMPARE(backend.selectedId(), QString("100000002:1"));
+
+        backend.ignore("beta-gt");
+        QVERIFY(backend.hogs().isEmpty());
+        QCOMPARE(warnings::Limits::load(options.settings).ignored, QStringList{"beta-gt"});
     }
 
     void remembersTheCompactLayout() {

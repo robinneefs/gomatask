@@ -183,6 +183,10 @@ ApplicationWindow {
                         selectedTextColor: theme.accentForeground
                         clip: true
                         onTextChanged: backend.filter = text
+                        Connections {
+                            target: backend
+                            function onViewChanged() { if (search.text !== backend.filter) search.text = backend.filter }
+                        }
                         onAccepted: list.forceActiveFocus()
                     }
                     Label {
@@ -286,6 +290,21 @@ ApplicationWindow {
                 }
             }
 
+            WarningBanner {
+                objectName: "banner"
+                Layout.fillWidth: true
+                Layout.leftMargin: win.compact ? 8 : 12
+                Layout.rightMargin: win.compact ? 8 : 12
+                Layout.bottomMargin: win.compact ? 8 : 12
+                format: fmt
+                onShow: key => { backend.reveal(key); list.reveal() }
+                onEnd: key => {
+                    backend.reveal(key)
+                    list.reveal()
+                    if (backend.selectedId === key) win.act("end", 0)
+                }
+            }
+
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: win.line }
 
             RowLayout {
@@ -336,6 +355,11 @@ ApplicationWindow {
                         function reveal() { positionViewAtIndex(backend.selectedIndex(), ListView.Contain) }
 
                         HoverHandler { id: listHover }
+                        Connections {
+                            target: backend
+                            // Once the rows are in place.
+                            function onRevealed() { Qt.callLater(list.reveal) }
+                        }
                         Binding { target: backend; property: "holdOrder"; value: listHover.hovered || rowMenu.visible }
                         ScrollBar.vertical: ThinScrollBar {}
 

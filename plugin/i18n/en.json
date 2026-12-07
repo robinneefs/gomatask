@@ -27,5 +27,9 @@
   "pick.dot": "Dot",
   "pick.tight": "Tight",
   "pick.normal": "Normal",
-  "pick.roomy": "Roomy"
+  "pick.roomy": "Roomy",
+  "warning.cpu": "%1 CPU for %2 min",
+  "warning.memory": "%1 memory for %2 min",
+  "show": "Show",
+  "ignore": "Ignore"
 }

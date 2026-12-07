@@ -12,6 +12,7 @@ struct Row {
     int pid = 0;
     uint uid = 0;
     QString user;
+    QString process; // the first process's own name
     double cpu = 0;
     qint64 memory = 0;
     double gpu = 0;

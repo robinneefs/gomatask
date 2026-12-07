@@ -9,6 +9,9 @@
         <file alias="ThinScrollBar.qml">ThinScrollBar.qml</file>
         <file alias="SettingsDialog.qml">SettingsDialog.qml</file>
         <file alias="RowMenu.qml">RowMenu.qml</file>
+        <file alias="Stepper.qml">Stepper.qml</file>
+        <file alias="ToggleMark.qml">ToggleMark.qml</file>
+        <file alias="WarningBanner.qml">WarningBanner.qml</file>
         <file alias="gomatask.svg">../share/gomatask.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
     </qresource>

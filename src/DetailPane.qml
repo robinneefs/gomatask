@@ -10,7 +10,8 @@ Rectangle {
     // action, and the pid of one process in the app, or 0 for all of it.
     signal act(string action, int pid)
 
-    readonly property bool compact: backend.compact
+    // A short window gets the tight layout too, or the buttons fall off it.
+    readonly property bool compact: backend.compact || height < 600
     readonly property int small: compact ? 10 : 11
     readonly property bool has: info.id !== undefined
     readonly property bool actionable: has && info.own === true && info.self !== true

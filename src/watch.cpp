@@ -1,6 +1,7 @@
 #include "watch.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -15,6 +16,7 @@
 
 #include "backend.h"
 #include "sampler.h"
+#include "warnings.h"
 
 namespace {
 
@@ -81,6 +83,26 @@ int watch(int argc, char *argv[]) {
     monitor.start("nvidia-smi", {"--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw",
                                  "--format=csv,noheader,nounits", "-l", "2"});
 
+    // Looking at every process costs more, so warnings are checked less often.
+    const QString settings = Backend::defaultSettings();
+    const AppInfo names;
+    Sampler processes;
+    warnings::Tracker tracker;
+    QVariantList hogs;
+    QElapsedTimer scanned;
+    auto scan = [&] {
+        const double seconds = scanned.isValid() ? scanned.restart() / 1000.0 : 0;
+        if (!scanned.isValid())
+            scanned.start();
+        const QVector<Proc> all = processes.sample(seconds).processes;
+        hogs = tracker.update(warnings::usage(all, names), seconds, warnings::Limits::load(settings));
+        warnings::write(warnings::sharedFile(), hogs);
+    };
+    scan();
+    QTimer scanTimer;
+    QObject::connect(&scanTimer, &QTimer::timeout, &app, scan);
+    scanTimer.start(10000);
+
     QElapsedTimer since;
     since.start();
     auto read = [&] {
@@ -90,6 +112,8 @@ int watch(int argc, char *argv[]) {
                           {"diskRead", t.diskRead}, {"diskWrite", t.diskWrite},
                           {"netDown", t.netDown}, {"netUp", t.netUp}, {"hasGpu", !gpu.isEmpty()}};
         stats.insert(gpu);
+        // Read every time, so ignoring an app takes effect at once.
+        stats.insert("warnings", warnings::wanted(hogs, warnings::Limits::load(settings)));
         print(watchLine(stats));
     };
     sampler.sample(0, false);

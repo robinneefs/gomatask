@@ -47,6 +47,7 @@ Backend::Backend(const Options &options, QObject *parent)
     m_pool.setMaxThreadCount(1);
     if (!m_options.settings.isEmpty())
         m_compact = QSettings(m_options.settings, QSettings::IniFormat).value("compact").toBool();
+    m_limits = warnings::Limits::load(m_options.settings);
 
     connect(&m_gpuQuery, &QProcess::finished, this, [this] {
         const QByteArray line = m_gpuQuery.readAllStandardOutput().split('\n').value(0);
@@ -140,6 +141,7 @@ void Backend::refresh() {
 void Backend::apply(const Snapshot &snapshot) {
     m_snapshot = snapshot;
     rebuild();
+    watchForHogs();
 
     const Totals &t = m_snapshot.totals;
     const QStorageInfo root = QStorageInfo::root();
@@ -187,6 +189,7 @@ void Backend::rebuild() {
         row.id = QString::number(root.pid) + ':' + QString::number(root.started);
         row.pid = root.pid;
         row.uid = root.uid;
+        row.process = root.name;
         row.user = userName(root.uid);
         row.command = root.command;
         row.started = root.started;
@@ -279,6 +282,13 @@ void Backend::show() {
     }
     m_model.sync(rows);
 
+    if (!m_wanted.isEmpty() && m_model.indexOf(m_wanted) >= 0) {
+        m_selected = m_wanted;
+        m_picked = true;
+        m_wanted.clear();
+        emit selectedChanged();
+        emit revealed();
+    }
     if (!m_picked || m_model.indexOf(m_selected) < 0) {
         m_picked = false;
         const QString top = m_model.count() ? m_model.rows().first().id : QString();
@@ -446,6 +456,96 @@ void Backend::setHoldOrder(bool hold) {
     if (!hold)
         show();
     emit holdOrderChanged();
+}
+
+// What the background reader saw is preferred: it has been watching for longer
+// than a window just opened. Without it the app watches for itself.
+void Backend::watchForHogs() {
+    QVector<warnings::Usage> apps;
+    for (const Row &row : m_all)
+        apps << warnings::Usage{row.id, row.process, row.name, row.cpu, row.memory};
+    const double seconds = m_tracked.isValid() ? m_tracked.restart() / 1000.0 : 0;
+    if (!m_tracked.isValid())
+        m_tracked.start();
+    const QVariantList own = m_tracker.update(apps, seconds, m_limits);
+    const warnings::Limits saved = warnings::Limits::load(m_options.settings);
+    // The widget may have added to the ignore list since.
+    if (!m_options.settings.isEmpty() && saved.ignored != m_limits.ignored) {
+        m_limits.ignored = saved.ignored;
+        emit limitsChanged();
+    }
+    QVariantList shared;
+    m_found = warnings::read(m_options.shared, &shared) ? shared : own;
+
+    // Only apps still running, under the names the list shows.
+    QVariantList hogs;
+    for (const QVariant &entry : warnings::wanted(m_found, m_limits)) {
+        QVariantMap hog = entry.toMap();
+        for (const Row &row : m_all) {
+            if (row.id == hog.value("key").toString()) {
+                hog.insert("name", row.name);
+                hogs << hog;
+                break;
+            }
+        }
+    }
+    if (hogs != m_hogs) {
+        m_hogs = hogs;
+        emit hogsChanged();
+    }
+}
+
+QVariantMap Backend::limits() const {
+    return {{"enabled", m_limits.enabled}, {"cpu", m_limits.cpu}, {"memory", m_limits.memory},
+            {"minutes", m_limits.minutes}, {"ignored", m_limits.ignored}};
+}
+
+void Backend::setLimits(const warnings::Limits &limits) {
+    m_limits = limits;
+    m_limits.save(m_options.settings);
+    emit limitsChanged();
+    const QVariantList hogs = warnings::wanted(m_hogs, m_limits);
+    if (hogs != m_hogs) {
+        m_hogs = hogs;
+        emit hogsChanged();
+    }
+}
+
+void Backend::setLimit(const QString &name, int value) {
+    warnings::Limits limits = m_limits;
+    if (name == "enabled")
+        limits.enabled = value != 0;
+    else if (name == "cpu")
+        limits.cpu = value;
+    else if (name == "memory")
+        limits.memory = value;
+    else if (name == "minutes")
+        limits.minutes = value;
+    setLimits(limits);
+}
+
+void Backend::ignore(const QString &process) {
+    warnings::Limits limits = m_limits;
+    if (!process.isEmpty() && !limits.ignored.contains(process))
+        limits.ignored << process;
+    setLimits(limits);
+}
+
+void Backend::unignore(const QString &process) {
+    warnings::Limits limits = m_limits;
+    limits.ignored.removeAll(process);
+    setLimits(limits);
+}
+
+void Backend::reveal(const QString &id) {
+    m_wanted = id;
+    const bool hold = m_holdOrder;
+    m_holdOrder = false;
+    m_filter.clear();
+    m_view = "all";
+    show();
+    m_holdOrder = hold;
+    emit viewChanged();
 }
 
 QString Backend::defaultSettings() {

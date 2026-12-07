@@ -87,6 +87,48 @@ Column {
       }
     }
 
+    Repeater {
+      model: root.widget.warnings
+      Rectangle {
+        id: warning
+        required property var modelData
+        width: parent.width
+        height: Style.space(64)
+        radius: root.corner
+        color: Qt.alpha(Commons.Color.urgent, 0.12)
+        border.color: Qt.alpha(Commons.Color.urgent, 0.4)
+
+        Words {
+          x: Style.space(10)
+          y: Style.space(8)
+          width: parent.width - x * 2
+          elide: Text.ElideRight
+          color: Commons.Color.urgent
+          font.bold: true
+          text: "\uf071  " + String(warning.modelData.name)
+        }
+        Words {
+          x: Style.space(10)
+          anchors.bottom: parent.bottom
+          anchors.bottomMargin: Style.space(10)
+          opacity: 0.75
+          font.pixelSize: root.small
+          text: root.strings.t("warning." + (warning.modelData.kind === "cpu" ? "cpu" : "memory"))
+            .arg(root.widget.amount(warning.modelData))
+            .arg(Commons.I18n.formatNumber(Math.floor(warning.modelData.seconds / 60), 0))
+        }
+        Row {
+          anchors.right: parent.right
+          anchors.rightMargin: Style.space(8)
+          anchors.bottom: parent.bottom
+          anchors.bottomMargin: Style.space(5)
+          spacing: Style.space(4)
+          Press { text: root.strings.t("show"); on: true; onClicked: root.widget.showApp(String(warning.modelData.key)) }
+          Press { text: root.strings.t("ignore"); onClicked: root.widget.ignore(warning.modelData.process) }
+        }
+      }
+    }
+
     Words {
       width: parent.width
       visible: root.widget.broken

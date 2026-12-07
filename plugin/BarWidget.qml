@@ -8,8 +8,8 @@ import qs.Ui
 BarWidget {
   id: root
   moduleName: "ggenie.gomatask"
-  implicitWidth: vertical ? barSize : content.implicitWidth + Style.space(17)
-  implicitHeight: vertical ? content.implicitHeight + Style.space(10) : barSize
+  implicitWidth: vertical ? barSize : content.implicitWidth + Style.space(17) + (alert.visible ? alert.width + partGap : 0)
+  implicitHeight: vertical ? content.implicitHeight + Style.space(10) + (alert.visible ? alert.height + partGap : 0) : barSize
 
   property var service: bar && bar.shell ? bar.shell.serviceFor(moduleName) : null
   // The look tool sets this to show readings without the service.
@@ -18,6 +18,27 @@ BarWidget {
   readonly property var history: preview ? preview.history : service ? service.history : ({})
   readonly property var apps: preview ? preview.apps : service ? service.apps : []
   readonly property bool broken: !preview && (!service || service.failed)
+  readonly property var hogs: (preview ? preview.hogs : service ? service.hogs : null) || []
+  // What was just ignored, until the reader stops reporting it.
+  property var hushed: []
+  readonly property var warnings: hogs.filter(hog => hog && hushed.indexOf(String(hog.process)) < 0)
+
+  function amount(hog) {
+    return hog.kind === "cpu" ? number(hog.value) + "%" : gigabytes(hog.value)
+  }
+  function ignore(process) {
+    hushed = hushed.concat(String(process))
+    Quickshell.execDetached(["gomatask", "ignore", String(process)])
+  }
+  // Opens the app, or points the open one, at the app being warned about.
+  function showApp(key) {
+    // The key goes into a command line, so only a pid and start time pass.
+    if (!/^[0-9]+:[0-9]+$/.test(key)) { openApp(); return }
+    close()
+    Quickshell.execDetached(["sh", "-c",
+      "gomatask select \"$1\"; exec omarchy-launch-or-focus '^gomatask$' \"uwsm-app -- gomatask --select $1\"",
+      "sh", key])
+  }
 
   property bool popupOpen: false
   property bool customizing: false
@@ -220,6 +241,8 @@ BarWidget {
   Grid {
     id: content
     anchors.centerIn: parent
+    anchors.horizontalCenterOffset: alert.visible && !root.vertical ? (alert.width + root.partGap) / 2 : 0
+    anchors.verticalCenterOffset: alert.visible && root.vertical ? (alert.height + root.partGap) / 2 : 0
     columns: root.vertical ? 1 : Math.max(1, root.shown.length)
     horizontalItemAlignment: Grid.AlignHCenter
     verticalItemAlignment: Grid.AlignVCenter
@@ -347,6 +370,52 @@ BarWidget {
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     cursorShape: Qt.PointingHandCursor
     onClicked: mouse => { if (mouse.button === Qt.RightButton) root.openApp(); else root.toggle() }
+  }
+
+  // The warning leads, and goes straight to the app it names.
+  Row {
+    id: alert
+    readonly property var hog: root.warnings.length ? root.warnings[0] : null
+    visible: hog !== null
+    x: root.vertical ? (root.width - width) / 2 : Style.space(8)
+    y: root.vertical ? Style.space(5) : (root.height - height) / 2
+    spacing: Style.space(5)
+
+    Text {
+      anchors.verticalCenter: parent.verticalCenter
+      textFormat: Text.PlainText
+      text: "\uf071"
+      color: root.urgent
+      font.family: root.bar ? root.bar.fontFamily : Style.font.family
+      font.pixelSize: Style.font.body
+    }
+    Text {
+      anchors.verticalCenter: parent.verticalCenter
+      visible: !root.vertical
+      width: Math.min(implicitWidth, Style.space(110))
+      elide: Text.ElideRight
+      textFormat: Text.PlainText
+      text: alert.hog ? String(alert.hog.name) : ""
+      color: root.urgent
+      font.family: root.bar ? root.bar.fontFamily : Style.font.family
+      font.pixelSize: Style.font.body
+    }
+    Text {
+      anchors.verticalCenter: parent.verticalCenter
+      visible: !root.vertical
+      textFormat: Text.PlainText
+      text: alert.hog ? root.amount(alert.hog).replace(" ", "") : ""
+      color: root.urgent
+      font.family: root.bar ? root.bar.fontFamily : Style.font.family
+      font.pixelSize: Style.font.body
+    }
+  }
+  MouseArea {
+    anchors.fill: alert
+    anchors.margins: -Style.space(4)
+    enabled: alert.visible
+    cursorShape: Qt.PointingHandCursor
+    onClicked: root.showApp(String(alert.hog.key))
   }
 
   PopupCard {

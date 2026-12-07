@@ -12,6 +12,7 @@
 #include "appinfo.h"
 #include "processmodel.h"
 #include "sampler.h"
+#include "warnings.h"
 
 class Backend : public QObject {
     Q_OBJECT
@@ -28,6 +29,8 @@ class Backend : public QObject {
     Q_PROPERTY(bool holdOrder READ holdOrder WRITE setHoldOrder NOTIFY holdOrderChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(bool compact READ compact WRITE setCompact NOTIFY compactChanged)
+    Q_PROPERTY(QVariantList hogs READ hogs NOTIFY hogsChanged)
+    Q_PROPERTY(QVariantMap limits READ limits NOTIFY limitsChanged)
 
 public:
     static QString defaultSettings();
@@ -39,6 +42,7 @@ public:
         QString hyprctl = "hyprctl";
         int interval = 2000; // 0: sample only when refresh() is called
         QString settings = defaultSettings(); // empty: nothing is remembered
+        QString shared = warnings::sharedFile(); // what the background reader found
     };
 
     explicit Backend(QObject *parent = nullptr) : Backend(Options(), parent) {}
@@ -59,6 +63,16 @@ public:
     QString error() const { return m_error; }
     bool compact() const { return m_compact; }
     void setCompact(bool compact);
+    QVariantList hogs() const { return m_hogs; }
+    QVariantMap limits() const;
+
+    // name: "enabled", "cpu", "memory" or "minutes".
+    Q_INVOKABLE void setLimit(const QString &name, int value);
+    Q_INVOKABLE void ignore(const QString &process);
+    Q_INVOKABLE void unignore(const QString &process);
+    // Selects an app by its row id, clearing whatever hides it. An app not
+    // listed yet is selected when it turns up.
+    Q_INVOKABLE void reveal(const QString &id);
 
     void select(const QString &id);
     void setFilter(const QString &filter);
@@ -89,12 +103,17 @@ signals:
     void holdOrderChanged();
     void errorChanged();
     void compactChanged();
+    void hogsChanged();
+    void limitsChanged();
+    void revealed(); // an app asked for by reveal() is now selected
 
 private:
     void rebuild();
     void show();
     void queryTools();
     void setError(const QString &error);
+    void setLimits(const warnings::Limits &limits);
+    void watchForHogs();
     const Row *selectedRow() const;
 
     Options m_options;
@@ -130,4 +149,10 @@ private:
     bool m_holdOrder = false;
     QString m_error;
     bool m_compact = false;
+    warnings::Limits m_limits;
+    warnings::Tracker m_tracker;
+    QElapsedTimer m_tracked;
+    QVariantList m_found; // by this app or the background reader, unfiltered
+    QVariantList m_hogs;
+    QString m_wanted; // to be selected once listed
 };

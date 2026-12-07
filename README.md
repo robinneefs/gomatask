@@ -41,6 +41,10 @@ omarchy plugin enable ggenie.gomatask
 
 While the pointer is over the list, rows keep their order. The graphs cover the last two minutes. Click the CPU, memory, GPU or disk tile to sort by it.
 
+## Warnings
+
+When an app stays over a limit (25% of the CPU or 8 GB of memory for 3 minutes, all adjustable), the bar widget names it and the app shows a banner. Ignored apps are never mentioned again until removed from the list in settings. The widget does the watching while the app is closed.
+
 ## Settings
 
 **Compact layout** shrinks everything and adds PID, user, threads and VRAM columns. Settings are kept in `~/.config/gomatask/settings.ini`.
