@@ -58,6 +58,8 @@ Item {
       gpu: next.gpu,
       memory: next.memoryTotal ? 100 * next.memoryUsed / next.memoryTotal : 0,
       vram: next.vramTotal ? 100 * next.vramUsed / next.vramTotal : 0,
+      gpuPower: next.gpuWatts,
+      memoryUsed: next.memoryUsed,
       cpuTemperature: next.cpuTemperature,
       gpuTemperature: next.gpuTemperature,
       network: (next.netDown || 0) + (next.netUp || 0),

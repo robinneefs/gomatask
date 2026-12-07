@@ -2,11 +2,14 @@
   "schemaVersion": 1,
   "id": "ggenie.gomatask",
   "name": "GomaTask",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "ggenie",
   "license": "MIT",
   "description": "CPU, GPU, memory and more in the bar, with the busiest apps a click away",
-  "kinds": ["service", "bar-widget"],
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
   "keepLoaded": true,
   "entryPoints": {
     "service": "Service.qml",
@@ -17,6 +20,26 @@
     "description": "Live system readings; click for the busiest apps",
     "category": "System",
     "defaultSection": "right",
-    "allowMultiple": false
+    "allowMultiple": false,
+    "schema": [
+      {
+        "key": "colors",
+        "type": "boolean",
+        "label": "Colored labels and graphs",
+        "defaultValue": true
+      },
+      {
+        "key": "icons",
+        "type": "boolean",
+        "label": "Icons instead of names",
+        "defaultValue": false
+      },
+      {
+        "key": "hotTemperatures",
+        "type": "boolean",
+        "label": "Show temperatures when hot",
+        "defaultValue": true
+      }
+    ]
   }
 }

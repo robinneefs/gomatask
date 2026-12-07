@@ -276,11 +276,50 @@ Column {
     }
   }
 
-  // The choice of readings.
+  component Option: Item {
+    id: option
+    property alias text: words.text
+    property bool checked: false
+    property color mark: "transparent"
+    property real indent: 0
+    signal toggled()
+    default property alias extra: extras.data
+    width: parent ? parent.width : 0
+    height: Style.space(30)
+
+    ToggleSwitch {
+      id: knob
+      anchors.left: parent.left
+      anchors.leftMargin: option.indent
+      anchors.verticalCenter: parent.verticalCenter
+      trackHeight: Style.space(16)
+      checked: option.checked
+      foreground: root.ink
+      accent: root.accent
+      onToggled: option.toggled()
+    }
+    Words {
+      id: words
+      anchors.left: knob.right
+      anchors.leftMargin: Style.space(6)
+      anchors.right: extras.left
+      anchors.verticalCenter: parent.verticalCenter
+      opacity: option.checked ? 1 : 0.55
+      elide: Text.ElideRight
+    }
+    Row {
+      id: extras
+      anchors.right: parent.right
+      anchors.rightMargin: Style.space(6)
+      anchors.verticalCenter: parent.verticalCenter
+    }
+  }
+
+  // The choice of readings and how they look.
   Column {
     visible: root.widget.customizing
     width: parent.width
-    spacing: Style.space(5)
+    spacing: Style.space(6)
 
     Item {
       width: parent.width
@@ -299,70 +338,99 @@ Column {
       }
     }
 
-    Repeater {
-      // Shown ones first, in their order on the bar.
-      model: root.widget.readings.map(entry => entry.id)
-        .concat(root.widget.known.filter(id => !root.widget.readings.some(entry => entry.id === id)))
-      Surface {
-        id: choice
-        required property string modelData
-        readonly property int at: root.widget.readings.findIndex(entry => entry.id === modelData)
-        readonly property bool on: at >= 0
-        width: parent.width
-        height: Style.space(40)
-        color: Qt.alpha(root.ink, on ? 0.055 : 0.015)
-
-        ToggleSwitch {
-          id: toggle
-          anchors.left: parent.left
-          anchors.leftMargin: Style.space(4)
-          anchors.verticalCenter: parent.verticalCenter
-          trackHeight: Style.space(18)
-          checked: choice.on
-          foreground: root.ink
-          accent: root.accent
-          onToggled: root.widget.toggleReading(choice.modelData)
+    Surface {
+      width: parent.width
+      height: looks.implicitHeight + Style.space(8)
+      Column {
+        id: looks
+        x: Style.space(2)
+        y: Style.space(4)
+        width: parent.width - x * 2
+        Option {
+          text: root.strings.t("colors")
+          checked: root.widget.colored
+          onToggled: root.widget.store("colors", !root.widget.colored)
         }
-        Dot {
-          id: mark
-          anchors.left: toggle.right
-          anchors.leftMargin: Style.space(4)
-          anchors.verticalCenter: parent.verticalCenter
-          color: root.widget.tint(choice.modelData)
-          opacity: choice.on ? 1 : 0.35
+        Option {
+          text: root.strings.t("icons")
+          checked: root.widget.icons
+          onToggled: root.widget.store("icons", !root.widget.icons)
         }
-        Words {
-          anchors.left: mark.right
-          anchors.leftMargin: Style.space(8)
-          anchors.verticalCenter: parent.verticalCenter
-          text: root.widget.title(choice.modelData)
-          opacity: choice.on ? 1 : 0.5
-        }
-        Row {
-          anchors.right: parent.right
-          anchors.rightMargin: Style.space(7)
-          anchors.verticalCenter: parent.verticalCenter
-          spacing: Style.space(3)
-          visible: choice.on
-          Press {
-            text: root.strings.t("graph")
-            on: choice.on && root.widget.readings[choice.at].graph
-            onClicked: root.widget.toggleGraph(choice.modelData)
-          }
-          Press { text: "↑"; opacity: choice.at > 0 ? 1 : 0.3; onClicked: root.widget.moveReading(choice.modelData, -1) }
-          Press { text: "↓"; opacity: choice.at < root.widget.readings.length - 1 ? 1 : 0.3; onClicked: root.widget.moveReading(choice.modelData, 1) }
+        Option {
+          text: root.strings.t("hot").arg(root.widget.hotAt)
+          checked: root.widget.hotTemperatures
+          onToggled: root.widget.store("hotTemperatures", !root.widget.hotTemperatures)
         }
       }
     }
 
-    Words {
-      width: parent.width
-      topPadding: Style.space(4)
-      wrapMode: Text.Wrap
-      opacity: 0.55
-      font.pixelSize: root.small
-      text: root.strings.t("hot").arg(root.widget.hotAt)
-      visible: root.widget.hotTemperatures
+    Repeater {
+      // Parts on the bar first, in their order there.
+      model: root.widget.chosenGroups.concat(root.widget.groups.map(group => group.id)
+        .filter(id => root.widget.chosenGroups.indexOf(id) < 0))
+      Surface {
+        id: section
+        required property string modelData
+        readonly property var members: root.widget.groups.find(group => group.id === modelData).members
+        readonly property int at: root.widget.chosenGroups.indexOf(modelData)
+        width: parent.width
+        height: rows.implicitHeight + Style.space(8)
+
+        Column {
+          id: rows
+          x: Style.space(2)
+          y: Style.space(4)
+          width: parent.width - x * 2
+
+          Item {
+            width: parent.width
+            height: Style.space(26)
+            Words {
+              id: glyph
+              x: Style.space(8)
+              anchors.verticalCenter: parent.verticalCenter
+              text: root.widget.icon(section.members[0])
+              color: root.widget.tint(section.members[0])
+            }
+            Caption {
+              anchors.left: glyph.right
+              anchors.leftMargin: Style.space(8)
+              anchors.verticalCenter: parent.verticalCenter
+              text: root.widget.label(section.members[0])
+              opacity: 0.8
+            }
+            Row {
+              anchors.right: parent.right
+              anchors.rightMargin: Style.space(6)
+              anchors.verticalCenter: parent.verticalCenter
+              spacing: Style.space(3)
+              visible: section.at >= 0 && root.widget.chosenGroups.length > 1
+              Press { text: "↑"; opacity: section.at > 0 ? 1 : 0.3; onClicked: root.widget.moveGroup(section.modelData, -1) }
+              Press { text: "↓"; opacity: section.at < root.widget.chosenGroups.length - 1 ? 1 : 0.3; onClicked: root.widget.moveGroup(section.modelData, 1) }
+            }
+          }
+
+          Repeater {
+            model: section.members
+            Option {
+              id: choice
+              required property string modelData
+              readonly property var entry: root.widget.readings.find(item => item.id === modelData) || null
+              indent: Style.space(14)
+              text: root.widget.title(modelData)
+              checked: entry !== null
+              onToggled: root.widget.toggleReading(modelData)
+
+              Press {
+                visible: choice.entry !== null
+                text: root.strings.t("graph")
+                on: choice.entry !== null && choice.entry.graph
+                onClicked: root.widget.toggleGraph(choice.modelData)
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
