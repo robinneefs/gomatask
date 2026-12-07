@@ -61,6 +61,8 @@ ApplicationWindow {
     function act(action, pid) {
         const info = backend.selected
         if (info.id === undefined || !info.own || info.self || asking) return
+        // The highlight stays on what is being asked about.
+        backend.selectedId = info.id
         const target = backend.target(pid)
         if (target.count === undefined) return
         if (action === "resume" || (action === "suspend" && !target.critical)) {
@@ -471,6 +473,7 @@ ApplicationWindow {
         modal: true
         focus: true
         padding: 24
+        Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, theme.light ? 0.25 : 0.55) }
         background: Rectangle {
             color: theme.background
             border.color: theme.colors.selection || win.line
@@ -539,6 +542,7 @@ ApplicationWindow {
         modal: true
         focus: true
         padding: 24
+        Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, theme.light ? 0.25 : 0.55) }
         background: Rectangle {
             color: theme.background
             border.color: theme.colors.selection || win.line
