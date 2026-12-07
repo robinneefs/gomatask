@@ -21,13 +21,13 @@ Rectangle {
     readonly property bool compact: backend.compact
     readonly property int edge: backend.pad
     // Too little room beside the name: the number goes under it instead.
-    readonly property bool narrow: compact && width < 168
+    readonly property bool narrow: compact && width < 150
 
     Layout.fillWidth: true
     Layout.preferredWidth: 1
     implicitHeight: compact ? 56 : 132
     radius: Math.min(8, theme.radius)
-    readonly property color base: theme.colors.dark_background || Qt.darker(theme.background, 1.2)
+    readonly property color base: theme.background
     gradient: Gradient {
         GradientStop { position: 0; color: Qt.tint(tile.base, Qt.alpha(tile.tint, tile.current ? 0.24 : 0.07)) }
         GradientStop { position: 1; color: Qt.tint(tile.base, Qt.alpha(tile.tint, tile.current ? 0.08 : 0)) }
@@ -48,7 +48,7 @@ Rectangle {
         anchors.bottom: parent.bottom
         anchors.rightMargin: tile.compact ? tile.edge - 4 : tile.edge - 5
         anchors.bottomMargin: tile.edge
-        width: tile.compact ? parent.width * 0.38 : parent.width - tile.edge * 2 + 5
+        width: tile.compact ? parent.width * 0.33 : parent.width - tile.edge * 2 + 5
         height: tile.compact ? parent.height - tile.edge * 2 : parent.height - 82 - tile.edge
         values: tile.values
         maximum: tile.maximum
@@ -70,14 +70,14 @@ Rectangle {
         anchors.left: parent.left
         anchors.leftMargin: tile.edge
         y: tile.compact ? Math.round((tile.height - height) / 2) : tile.edge
-        width: (tile.compact && tile.graph && !tile.narrow ? parent.width * 0.62 : parent.width) - tile.edge - 4
+        width: (tile.compact && tile.graph && !tile.narrow ? parent.width * 0.68 : parent.width) - tile.edge - 4
         spacing: 0
 
         RowLayout {
             spacing: tile.compact ? 5 : 7
             Rectangle { implicitWidth: tile.compact ? 6 : 7; implicitHeight: implicitWidth; radius: 4; color: tile.tint }
             Label {
-                Layout.fillWidth: !tile.compact
+                Layout.fillWidth: !tile.compact || tile.narrow
                 text: tile.title
                 font.pixelSize: tile.compact ? 10 : 11
                 font.letterSpacing: tile.compact ? 0.5 : 1.5
@@ -87,7 +87,7 @@ Rectangle {
             }
             Label { visible: tile.compact && !tile.narrow; text: tile.value; font.pixelSize: 14; font.weight: Font.DemiBold }
             Label { visible: tile.compact && !tile.narrow; text: tile.unit; font.pixelSize: 10; opacity: 0.55 }
-            Item { visible: tile.compact; Layout.fillWidth: true }
+            Item { visible: tile.compact && !tile.narrow; Layout.fillWidth: true }
         }
         RowLayout {
             visible: !tile.compact || tile.narrow

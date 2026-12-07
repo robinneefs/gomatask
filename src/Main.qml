@@ -22,6 +22,8 @@ ApplicationWindow {
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     readonly property color line: Qt.alpha(theme.foreground, 0.09)
+    // The darker strip behind the tabs and the status line.
+    readonly property color band: theme.colors.darker_background || Qt.darker(theme.background, theme.light ? 1.08 : 1.35)
     readonly property bool compact: backend.compact
     // The open tab: "" for the processes, or the part of the machine.
     property string view: backend.tab
@@ -30,6 +32,8 @@ ApplicationWindow {
         search.text = view === "services" ? serviceFilter : backend.filter
     }
     readonly property bool listing: view === ""
+    // These read on their own timers, so pausing the readings changes nothing there.
+    readonly property bool pausable: ["history", "startup", "services"].indexOf(view) < 0 || backend.paused
     readonly property var tabs: ["overview", "", "cpu", "memory", "gpu", "disk", "network", "history", "startup", "services"]
     readonly property bool hardwareShown: ["cpu", "memory", "gpu", "disk", "network"].indexOf(view) >= 0
     property string serviceFilter: ""
@@ -134,7 +138,7 @@ ApplicationWindow {
         enabled: !win.asking && !help.visible
         onActivated: { if (win.listing || (win.view === "services" && search.text !== "")) search.text = ""; else win.view = ""; list.forceActiveFocus() }
     }
-    Shortcut { sequence: "Space"; enabled: !win.typing && !win.asking; onActivated: backend.paused = !backend.paused }
+    Shortcut { sequence: "Space"; enabled: !win.typing && !win.asking && win.pausable; onActivated: backend.paused = !backend.paused }
     Shortcut { sequence: "Down"; enabled: !win.asking && win.listing; onActivated: { backend.selectOffset(1); list.reveal() } }
     Shortcut { sequence: "Up"; enabled: !win.asking && win.listing; onActivated: { backend.selectOffset(-1); list.reveal() } }
     Shortcut { sequence: "S"; enabled: !win.typing && !win.asking && win.listing; onActivated: win.act(backend.selected.suspended ? "resume" : "suspend", 0) }
@@ -185,156 +189,169 @@ ApplicationWindow {
             spacing: 0
 
             // The tabs: the processes, then the machine part by part.
-            RowLayout {
+            Rectangle {
                 Layout.fillWidth: true
-                Layout.fillHeight: false
-                Layout.margins: backend.pad
-                spacing: backend.pad
+                implicitHeight: strip.implicitHeight + backend.pad * 2
+                color: win.band
 
-                // The overview: four small squares, one for each kind of thing.
-                Rectangle {
-                    id: home
-                    objectName: "tab-overview"
-                    readonly property bool current: win.view === "overview"
-                    Layout.preferredWidth: win.width < 860 ? 34 : 52
-                    Layout.preferredHeight: win.compact ? 56 : 132
-                    radius: Math.min(8, theme.radius)
-                    color: current ? Qt.tint(theme.background, Qt.alpha(theme.accent, 0.2))
-                                   : theme.colors.dark_background || Qt.darker(theme.background, 1.2)
-                    border.color: current ? Qt.alpha(theme.accent, 0.75) : Qt.alpha(theme.foreground, homeHover.hovered ? 0.22 : 0.07)
-                    Accessible.role: Accessible.PageTab
-                    Accessible.name: qsTr("Overview")
-                    HoverHandler { id: homeHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: win.openView("overview") }
-                    Grid {
-                        anchors.centerIn: parent
-                        columns: 2
-                        spacing: 3
-                        opacity: home.current || homeHover.hovered ? 1 : 0.75
-                        Repeater {
-                            model: ["blue", "magenta", "green", "yellow"]
-                            Rectangle {
-                                required property string modelData
-                                width: 9
-                                height: 9
-                                radius: 2
-                                color: theme.colors[modelData] || theme.accent
+                RowLayout {
+                    id: strip
+                    x: backend.pad
+                    y: backend.pad
+                    width: parent.width - backend.pad * 2
+                    spacing: backend.pad
+
+                    // The overview: four small squares, one for each kind of thing.
+                    Rectangle {
+                        id: home
+                        objectName: "tab-overview"
+                        readonly property bool current: win.view === "overview"
+                        Layout.preferredWidth: win.width < 860 ? 34 : 52
+                        Layout.preferredHeight: win.compact ? 56 : 132
+                        radius: Math.min(8, theme.radius)
+                        color: current ? Qt.tint(theme.background, Qt.alpha(theme.accent, 0.2)) : theme.background
+                        border.color: current ? Qt.alpha(theme.accent, 0.75) : Qt.alpha(theme.foreground, homeHover.hovered ? 0.22 : 0.07)
+                        Accessible.role: Accessible.PageTab
+                        Accessible.name: qsTr("Overview")
+                        HoverHandler { id: homeHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: win.openView("overview") }
+                        Grid {
+                            anchors.centerIn: parent
+                            columns: 2
+                            spacing: 3
+                            opacity: home.current || homeHover.hovered ? 1 : 0.75
+                            Repeater {
+                                model: ["blue", "magenta", "green", "yellow"]
+                                Rectangle {
+                                    required property string modelData
+                                    width: 9
+                                    height: 9
+                                    radius: 2
+                                    color: theme.colors[modelData] || theme.accent
+                                }
                             }
                         }
+                        Rectangle {
+                            visible: home.current
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 3
+                            color: theme.accent
+                        }
+                    }
+                    Tile {
+                        objectName: "tab-processes"
+                        title: qsTr("PROCESSES")
+                        tint: theme.accent
+                        current: win.listing
+                        onClicked: win.openView("")
+                        graph: false
+                        value: fmt.number(win.stats.processes, 0)
+                        detail: qsTr("%Ln open apps", "", win.stats.windows || 0)
+                        note: win.stats.busiest ? qsTr("Busiest: %1").arg(win.stats.busiest) : ""
+                    }
+                    Tile {
+                        title: "CPU"
+                        objectName: "tab-cpu"
+                        current: win.view === "cpu"
+                        onClicked: win.openView("cpu")
+                        tint: theme.colors.blue || theme.accent
+                        value: fmt.number(win.stats.cpu, 0)
+                        unit: "%"
+                        detail: [win.stats.cpuTemperature >= 0 ? fmt.number(win.stats.cpuTemperature, 0) + " °C" : "",
+                                 win.stats.cpuGHz >= 0 ? fmt.number(win.stats.cpuGHz, 1) + " GHz" : ""].filter(s => s).join(" · ")
+                        values: win.history.cpu || []
+                    }
+                    Tile {
+                        title: qsTr("MEMORY")
+                        objectName: "tab-memory"
+                        current: win.view === "memory"
+                        onClicked: win.openView("memory")
+                        tint: theme.colors.magenta || theme.accent
+                        value: fmt.number(win.stats.memoryTotal ? 100 * win.stats.memoryUsed / win.stats.memoryTotal : 0, 0)
+                        unit: "%"
+                        detail: fmt.number((win.stats.memoryUsed || 0) / 1073741824, 1) + " / " + fmt.bytes(win.stats.memoryTotal)
+                        values: win.history.memory || []
+                    }
+                    Tile {
+                        title: "GPU"
+                        objectName: "tab-gpu"
+                        current: win.view === "gpu"
+                        onClicked: win.openView("gpu")
+                        tint: theme.colors.green || theme.accent
+                        value: win.stats.hasGpu ? fmt.number(win.stats.gpu, 0) : "—"
+                        unit: win.stats.hasGpu ? "%" : ""
+                        detail: !win.stats.hasGpu ? qsTr("No graphics readings")
+                            : [win.stats.gpuTemperature >= 0 ? fmt.number(win.stats.gpuTemperature, 0) + " °C" : "",
+                               win.stats.vramTotal > 0 ? fmt.bytes(win.stats.vramUsed) : ""].filter(s => s).join(" · ")
+                        values: win.history.gpu || []
+                    }
+                    Tile {
+                        title: qsTr("DISK")
+                        objectName: "tab-disk"
+                        current: win.view === "disk"
+                        onClicked: win.openView("disk")
+                        unit: "MB/s"
+                        tint: theme.colors.yellow || theme.accent
+                        value: fmt.number(((win.stats.diskRead || 0) + (win.stats.diskWrite || 0)) / 1048576, 1)
+                        detail: qsTr("%1% full").arg(fmt.number(win.stats.diskFull, 0))
+                        values: win.history.disk || []
+                        maximum: Math.max(5242880, ...(win.history.disk || []))
+                    }
+                    Tile {
+                        title: qsTr("NETWORK")
+                        objectName: "tab-network"
+                        current: win.view === "network"
+                        onClicked: win.openView("network")
+                        unit: "MB/s"
+                        tint: theme.colors.cyan || theme.accent
+                        value: fmt.number((win.stats.netDown || 0) / 1048576, 1)
+                        detail: qsTr("down · %1 up").arg(fmt.number((win.stats.netUp || 0) / 1048576, 1))
+                        values: win.history.network || []
+                        maximum: Math.max(1048576, ...(win.history.network || []))
                     }
                     Rectangle {
-                        visible: home.current
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        height: 3
-                        color: theme.accent
+                        implicitWidth: 1
+                        implicitHeight: win.compact ? 56 : 132
+                        color: win.line
                     }
-                }
-                Tile {
-                    objectName: "tab-processes"
-                    title: qsTr("PROCESSES")
-                    tint: theme.accent
-                    current: win.listing
-                    onClicked: win.openView("")
-                    graph: false
-                    value: fmt.number(win.stats.processes, 0)
-                    detail: qsTr("%Ln open apps", "", win.stats.windows || 0)
-                    note: win.stats.busiest ? qsTr("Busiest: %1").arg(win.stats.busiest) : ""
-                }
-                Tile {
-                    title: "CPU"
-                    objectName: "tab-cpu"
-                    current: win.view === "cpu"
-                    onClicked: win.openView("cpu")
-                    tint: theme.colors.blue || theme.accent
-                    value: fmt.number(win.stats.cpu, 0)
-                    unit: "%"
-                    detail: [win.stats.cpuTemperature >= 0 ? fmt.number(win.stats.cpuTemperature, 0) + " °C" : "",
-                             win.stats.cpuGHz >= 0 ? fmt.number(win.stats.cpuGHz, 1) + " GHz" : ""].filter(s => s).join(" · ")
-                    values: win.history.cpu || []
-                }
-                Tile {
-                    title: qsTr("MEMORY")
-                    objectName: "tab-memory"
-                    current: win.view === "memory"
-                    onClicked: win.openView("memory")
-                    tint: theme.colors.magenta || theme.accent
-                    value: fmt.number(win.stats.memoryTotal ? 100 * win.stats.memoryUsed / win.stats.memoryTotal : 0, 0)
-                    unit: "%"
-                    detail: fmt.number((win.stats.memoryUsed || 0) / 1073741824, 1) + " / " + fmt.bytes(win.stats.memoryTotal)
-                    values: win.history.memory || []
-                }
-                Tile {
-                    title: "GPU"
-                    objectName: "tab-gpu"
-                    current: win.view === "gpu"
-                    onClicked: win.openView("gpu")
-                    tint: theme.colors.green || theme.accent
-                    value: win.stats.hasGpu ? fmt.number(win.stats.gpu, 0) : "—"
-                    unit: win.stats.hasGpu ? "%" : ""
-                    detail: !win.stats.hasGpu ? qsTr("No graphics readings")
-                        : [win.stats.gpuTemperature >= 0 ? fmt.number(win.stats.gpuTemperature, 0) + " °C" : "",
-                           win.stats.vramTotal > 0 ? fmt.bytes(win.stats.vramUsed) : ""].filter(s => s).join(" · ")
-                    values: win.history.gpu || []
-                }
-                Tile {
-                    title: qsTr("DISK")
-                    objectName: "tab-disk"
-                    current: win.view === "disk"
-                    onClicked: win.openView("disk")
-                    unit: "MB/s"
-                    tint: theme.colors.yellow || theme.accent
-                    value: fmt.number(((win.stats.diskRead || 0) + (win.stats.diskWrite || 0)) / 1048576, 1)
-                    detail: qsTr("%1% full").arg(fmt.number(win.stats.diskFull, 0))
-                    values: win.history.disk || []
-                    maximum: Math.max(5242880, ...(win.history.disk || []))
-                }
-                Tile {
-                    title: qsTr("NETWORK")
-                    objectName: "tab-network"
-                    current: win.view === "network"
-                    onClicked: win.openView("network")
-                    unit: "MB/s"
-                    tint: theme.colors.cyan || theme.accent
-                    value: fmt.number((win.stats.netDown || 0) / 1048576, 1)
-                    detail: qsTr("down · %1 up").arg(fmt.number((win.stats.netUp || 0) / 1048576, 1))
-                    values: win.history.network || []
-                    maximum: Math.max(1048576, ...(win.history.network || []))
-                }
-                ColumnLayout {
-                    Layout.preferredWidth: win.compact ? 100 : 128
-                    Layout.maximumWidth: Layout.preferredWidth
-                    // As tall as a card; left to itself it takes the window.
-                    Layout.fillHeight: false
-                    Layout.preferredHeight: win.compact ? 56 : 132
-                    Layout.maximumHeight: Layout.preferredHeight
-                    spacing: 4
-                    Repeater {
-                        model: [
-                            { key: "history", label: qsTr("History") },
-                            { key: "startup", label: qsTr("Startup") },
-                            { key: "services", label: qsTr("Services") }
-                        ]
-                        ActionButton {
-                            required property var modelData
-                            objectName: "tab-" + modelData.key
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            implicitHeight: win.compact ? 16 : 30
-                            small: win.compact
-                            centered: true
-                            text: modelData.label
-                            checked: win.view === modelData.key
-                            onClicked: win.openView(modelData.key)
+                    ColumnLayout {
+                        Layout.preferredWidth: win.compact ? 100 : 128
+                        Layout.maximumWidth: Layout.preferredWidth
+                        // As tall as a card; left to itself it takes the window.
+                        Layout.fillHeight: false
+                        Layout.preferredHeight: win.compact ? 56 : 132
+                        Layout.maximumHeight: Layout.preferredHeight
+                        spacing: 4
+                        Repeater {
+                            model: [
+                                { key: "history", label: qsTr("History") },
+                                { key: "startup", label: qsTr("Startup") },
+                                { key: "services", label: qsTr("Services") }
+                            ]
+                            ActionButton {
+                                required property var modelData
+                                objectName: "tab-" + modelData.key
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                implicitHeight: win.compact ? 16 : 30
+                                small: win.compact
+                                centered: true
+                                text: modelData.label
+                                checked: win.view === modelData.key
+                                onClicked: win.openView(modelData.key)
+                            }
                         }
                     }
                 }
             }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: win.line }
 
-            // What belongs to the open tab, with pause and settings on all of them.
+            // What belongs to the open tab, with pause where it applies, and settings.
             RowLayout {
                 Layout.fillWidth: true
+                Layout.topMargin: backend.pad
                 Layout.leftMargin: backend.pad
                 Layout.rightMargin: backend.pad
                 Layout.bottomMargin: backend.pad
@@ -425,6 +442,8 @@ ApplicationWindow {
                     }
                 }
                 ActionButton {
+                    objectName: "pauseButton"
+                    visible: win.pausable
                     implicitWidth: win.compact ? 124 : 144
                     implicitHeight: win.controlHeight
                     text: backend.paused ? "\uf04b  " + qsTr("Paused") : "\uf04c  " + qsTr("Pause")
@@ -747,12 +766,16 @@ ApplicationWindow {
             }
 
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: win.line }
-            RowLayout {
+            Rectangle {
                 Layout.fillWidth: true
-                Layout.leftMargin: backend.pad
-                Layout.rightMargin: backend.pad
                 Layout.preferredHeight: win.compact ? 26 : 32
                 Layout.maximumHeight: win.compact ? 26 : 32
+                color: win.band
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: backend.pad
+                anchors.rightMargin: backend.pad
                 spacing: 18
 
                 Label {
@@ -778,6 +801,7 @@ ApplicationWindow {
                         Label { text: modelData.action; font.pixelSize: 11; opacity: 0.5 }
                     }
                 }
+            }
             }
         }
     }

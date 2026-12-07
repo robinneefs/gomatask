@@ -874,6 +874,16 @@ private slots:
         click("tab-overview");
         QCOMPARE(window->property("view").toString(), QString("overview"));
         click("tab-memory");
+        // Pause is offered only where it changes something.
+        auto *pause = item(window->contentItem(), "pauseButton");
+        QVERIFY(pause && (pause->isVisible() || backend.paused()));
+        const bool wasPaused = backend.paused();
+        backend.setPaused(false);
+        window->setProperty("view", "history");
+        QTRY_VERIFY(!pause->isVisible());
+        window->setProperty("view", "memory");
+        QTRY_VERIFY(pause->isVisible());
+        backend.setPaused(wasPaused);
         QCOMPARE(window->property("view").toString(), QString("memory"));
         click("tab-processes");
         QCOMPARE(window->property("view").toString(), QString());
