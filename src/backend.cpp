@@ -8,6 +8,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
+#include <QSignalBlocker>
 #include <QStandardPaths>
 #include <QStorageInfo>
 
@@ -15,6 +16,7 @@
 #include <cerrno>
 #include <csignal>
 #include <pwd.h>
+#include <sys/prctl.h>
 #include <sys/resource.h>
 #include <unistd.h>
 
@@ -68,18 +70,33 @@ Backend::Backend(const Options &options, QObject *parent)
     }
     m_limits = warnings::Limits::load(m_options.settings);
 
-    connect(&m_gpuQuery, &QProcess::finished, this, [this] {
-        const QByteArray line = m_gpuQuery.readAllStandardOutput().split('\n').value(0);
-        m_gpu = m_gpuQuery.exitCode() == 0 ? parseGpu(line) : QVariantMap();
+    // One nvidia-smi of each kind stays running and reports as it goes;
+    // starting it for every reading cost more than the whole app.
+    for (QProcess *process : {&m_gpuQuery, &m_gpuMonitor})
+        process->setChildProcessModifier([] { prctl(PR_SET_PDEATHSIG, SIGKILL); });
+    connect(&m_gpuQuery, &QProcess::readyReadStandardOutput, this, [this] {
+        while (m_gpuQuery.canReadLine())
+            m_gpu = parseGpu(m_gpuQuery.readLine().trimmed());
+        m_nvidia = !m_gpu.isEmpty();
+    });
+    connect(&m_gpuQuery, &QProcess::finished, this, [this](int code) {
+        // Gone with nothing to show means there is no NVIDIA card to read.
+        if (code != 0)
+            m_gpu.clear();
         m_nvidia = !m_gpu.isEmpty();
     });
     connect(&m_gpuQuery, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart)
             m_nvidia = false;
     });
-    connect(&m_gpuMonitor, &QProcess::finished, this, [this] {
-        m_gpuProcesses = parsePmon(m_gpuMonitor.readAllStandardOutput());
+    m_pmonQuiet.setSingleShot(true);
+    m_pmonQuiet.setInterval(300);
+    connect(&m_pmonQuiet, &QTimer::timeout, this, &Backend::readPmon);
+    connect(&m_gpuMonitor, &QProcess::readyReadStandardOutput, this, [this] {
+        m_pmon += m_gpuMonitor.readAllStandardOutput();
+        m_pmonQuiet.start();
     });
+    connect(&m_gpuMonitor, &QProcess::finished, this, &Backend::readPmon);
     connect(&m_windowQuery, &QProcess::finished, this, [this] {
         const QJsonArray clients = QJsonDocument::fromJson(m_windowQuery.readAllStandardOutput()).array();
         m_windows.clear();
@@ -116,10 +133,39 @@ void Backend::queryTools() {
         start(m_gpuQuery, m_options.nvidiaSmi,
           {"--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw,"
            "power.limit,fan.speed,clocks.gr,clocks.mem,utilization.encoder,utilization.decoder,name",
-           "--format=csv,noheader,nounits"});
-    if (m_nvidia)
-        start(m_gpuMonitor, m_options.nvidiaSmi, {"pmon", "-c", "1", "-s", "um"});
+           "--format=csv,noheader,nounits", "-l", "2"});
+    // Who is using the card is only shown on the list and the GPU tab.
+    if (m_nvidia && m_options.perAppGpu && (m_tab.isEmpty() || m_tab == "gpu"))
+        start(m_gpuMonitor, m_options.nvidiaSmi, {"pmon", "-d", "4", "-s", "um"});
+    else if (m_gpuMonitor.state() != QProcess::NotRunning)
+        m_gpuMonitor.kill();
     start(m_windowQuery, m_options.hyprctl, {"clients", "-j"});
+}
+
+void Backend::readPmon() {
+    const QByteArray sample = m_pmon;
+    m_pmon.clear();
+    if (sample.trimmed().isEmpty())
+        return;
+    if (sample.startsWith('#'))
+        m_pmonHeader.clear();
+    for (const QByteArray &line : sample.split('\n'))
+        if (line.startsWith('#') && !m_pmonHeader.contains(line))
+            m_pmonHeader += line + '\n';
+    m_gpuProcesses = parsePmon(m_pmonHeader + sample);
+}
+
+void Backend::stopMonitors() {
+    for (QProcess *process : {&m_gpuQuery, &m_gpuMonitor}) {
+        if (process->state() == QProcess::NotRunning)
+            continue;
+        // Stopped on purpose, so its end says nothing about the card.
+        const QSignalBlocker quiet(process);
+        process->kill();
+        process->waitForFinished(500);
+    }
+    m_pmonQuiet.stop();
+    m_pmon.clear();
 }
 
 QHash<int, QPair<double, qint64>> Backend::parsePmon(const QByteArray &output) {
@@ -542,6 +588,8 @@ void Backend::setPaused(bool paused) {
         return;
     m_paused = paused;
     emit pausedChanged();
+    if (paused)
+        stopMonitors();
     if (!paused) {
         m_since.invalidate();
         refresh();
@@ -716,6 +764,9 @@ void Backend::setTab(const QString &tab) {
     m_tab = tab;
     remember("tab", tab);
     emit tabChanged();
+    // Starts or stops the per-app GPU figures at once.
+    if (m_options.interval > 0 && !m_paused)
+        queryTools();
 }
 
 void Backend::setShortcut(bool on) {

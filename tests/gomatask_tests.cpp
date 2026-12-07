@@ -250,6 +250,31 @@ private slots:
         QVERIFY(!QFileInfo::exists(dir.filePath("gomatask.lua")));
     }
 
+    void readsTheGraphicsToolsAsTheyReport() {
+        QTemporaryDir dir;
+        const QString fake = dir.filePath("nvidia-smi");
+        QVERIFY(write(fake, "#!/bin/sh\n"
+                            "if [ \"$1\" = pmon ]; then\n"
+                            "  echo '# gpu pid type sm mem enc dec fb command'\n"
+                            "  echo \"0 $PPID G 7 1 - - 100 x\"\n"
+                            "  sleep 1; echo \"0 $PPID G 9 1 - - 200 x\"\n"
+                            "else\n"
+                            "  echo '12, 50, 1024, 12282, 48.1'; sleep 1; echo '34, 51, 2048, 12282, 60'\n"
+                            "fi\n"
+                            "exec sleep 30\n"));
+        QVERIFY(QFile::setPermissions(fake, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        Backend::Options options = offline();
+        options.nvidiaSmi = fake;
+        options.interval = 200;
+        Backend backend(options);
+        QTRY_COMPARE_WITH_TIMEOUT(backend.stats().value("gpu").toDouble(), 12.0, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(backend.stats().value("gpu").toDouble(), 34.0, 5000);
+        // Pausing stops the tools without deciding there is no card.
+        backend.setPaused(true);
+        backend.setPaused(false);
+        QTRY_COMPARE_WITH_TIMEOUT(backend.stats().value("gpu").toDouble(), 12.0, 5000);
+    }
+
     void findsWhoHoldsAPortOrAFile() {
         QCOMPARE(finder::parse(":3000").port, 3000);
         QCOMPARE(finder::parse("70000").port, 0);

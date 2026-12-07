@@ -76,7 +76,9 @@ int watch(int argc, char *argv[]) {
     app.setApplicationName("gomatask");
 
     if (app.arguments().contains("--apps")) {
-        Backend backend;
+        Backend::Options options;
+        options.perAppGpu = false;
+        Backend backend(options);
         QObject::connect(&backend, &Backend::updated, &app,
                          [&backend] { print(watchLine(backend.stats(), &backend)); });
         return app.exec();

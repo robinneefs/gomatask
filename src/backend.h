@@ -51,6 +51,7 @@ public:
         QString hyprctl = "hyprctl";
         QString pkexec = "pkexec"; // for processes of other users
         bool sysfsGpu = true;      // read AMD and Intel cards when nvidia-smi can't
+        bool perAppGpu = true;     // NVIDIA's per-process figures, where a tab shows them
         int interval = 2000; // 0: sample only when refresh() is called
         QString settings = defaultSettings(); // empty: nothing is remembered
         QString shared = warnings::sharedFile(); // what the background reader found
@@ -154,6 +155,8 @@ private:
     void rebuild();
     void show();
     void queryTools();
+    void stopMonitors();
+    void readPmon();
     void readOtherGpu(double seconds);
     void setError(const QString &error);
     void sendAsAdministrator(const QStringList &pids, const char *signal, const QString &name);
@@ -190,6 +193,9 @@ private:
     QProcess m_gpuMonitor;
     QProcess m_windowQuery;
     bool m_nvidia = true;
+    QByteArray m_pmon;       // the sample being received
+    QByteArray m_pmonHeader; // which the tool prints only at first
+    QTimer m_pmonQuiet;      // a pause marks the end of a sample
     QHash<int, quint64> m_gpuTime; // per process, without NVIDIA
     QElapsedTimer m_gpuSince;
 
