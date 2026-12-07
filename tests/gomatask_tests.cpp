@@ -184,6 +184,7 @@ Backend::Options offline() {
     options.shared.clear();
     options.records.clear();
     options.pkexec.clear();
+    options.hypr.clear();
     options.sysfsGpu = false;
     return options;
 }
@@ -222,6 +223,32 @@ class GomaTaskTests : public QObject {
 
 private slots:
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+
+    void switchesTheShortcutWithoutTouchingTheRest() {
+        QTemporaryDir dir, kept;
+        QVERIFY(!shortcut::available(dir.path()));
+        const QByteArray mine = "require(\"hypr.bindings\")\n-- mine\n";
+        QVERIFY(write(kept.filePath("hyprland.lua"), mine));
+        QVERIFY(QFile::link(kept.filePath("hyprland.lua"), dir.filePath("hyprland.lua")));
+        QVERIFY(shortcut::available(dir.path()) && !shortcut::enabled(dir.path()));
+
+        QVERIFY(shortcut::set(dir.path(), true));
+        QVERIFY(shortcut::set(dir.path(), true));
+        QVERIFY(shortcut::enabled(dir.path()));
+        QFile config(kept.filePath("hyprland.lua"));
+        QVERIFY(config.open(QIODevice::ReadOnly));
+        const QByteArray on = config.readAll();
+        QVERIFY(on.startsWith(mine));
+        QCOMPARE(on.count("hypr.gomatask"), 1);
+        config.close();
+        QVERIFY(QFileInfo(dir.filePath("hyprland.lua")).isSymLink());
+
+        QVERIFY(shortcut::set(dir.path(), false));
+        QVERIFY(!shortcut::enabled(dir.path()));
+        QVERIFY(config.open(QIODevice::ReadOnly));
+        QCOMPARE(config.readAll(), mine);
+        QVERIFY(!QFileInfo::exists(dir.filePath("gomatask.lua")));
+    }
 
     void findsWhoHoldsAPortOrAFile() {
         QCOMPARE(finder::parse(":3000").port, 3000);

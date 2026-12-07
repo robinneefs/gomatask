@@ -13,6 +13,7 @@
 #include "history.h"
 #include "processmodel.h"
 #include "sampler.h"
+#include "shortcut.h"
 #include "warnings.h"
 
 class Backend : public QObject {
@@ -35,6 +36,8 @@ class Backend : public QObject {
     Q_PROPERTY(int pad READ pad NOTIFY compactChanged)
     Q_PROPERTY(QString tab READ tab WRITE setTab NOTIFY tabChanged)
     Q_PROPERTY(bool recording READ recording WRITE setRecording NOTIFY recordingChanged)
+    Q_PROPERTY(bool shortcutAvailable READ shortcutAvailable CONSTANT)
+    Q_PROPERTY(bool shortcut READ shortcut WRITE setShortcut NOTIFY shortcutChanged)
     Q_PROPERTY(QVariantList hogs READ hogs NOTIFY hogsChanged)
     Q_PROPERTY(QVariantMap limits READ limits NOTIFY limitsChanged)
 
@@ -52,6 +55,7 @@ public:
         QString settings = defaultSettings(); // empty: nothing is remembered
         QString shared = warnings::sharedFile(); // what the background reader found
         QString records = history::directory(); // empty: no history
+        QString hypr = shortcut::directory();   // empty: no shortcut to offer
     };
 
     explicit Backend(QObject *parent = nullptr) : Backend(Options(), parent) {}
@@ -76,6 +80,9 @@ public:
     QString tab() const { return m_tab; }
     void setTab(const QString &tab);
     bool recording() const { return m_recording; }
+    bool shortcutAvailable() const { return shortcut::available(m_options.hypr); }
+    bool shortcut() const { return shortcut::enabled(m_options.hypr); }
+    void setShortcut(bool on);
     void setRecording(bool recording);
     Q_INVOKABLE QVariantMap historyRange(int minutes) const;
     Q_INVOKABLE QVariantList gameSessions() const;
@@ -137,6 +144,7 @@ signals:
     void compactChanged();
     void tabChanged();
     void recordingChanged();
+    void shortcutChanged();
     void hogsChanged();
     void limitsChanged();
     void revealed(); // an app asked for by reveal() is now selected

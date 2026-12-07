@@ -718,6 +718,14 @@ void Backend::setTab(const QString &tab) {
     emit tabChanged();
 }
 
+void Backend::setShortcut(bool on) {
+    const bool changed = shortcut::set(m_options.hypr, on);
+    setError(changed ? QString() : tr("The Hyprland config couldn't be changed."));
+    if (changed && !m_options.hyprctl.isEmpty())
+        QProcess::startDetached(m_options.hyprctl, {"reload"});
+    emit shortcutChanged();
+}
+
 void Backend::setRecording(bool recording) {
     if (recording == m_recording)
         return;

@@ -32,6 +32,8 @@ status() {
 case $mode in
   --status) status; exit ;;
   --remove)
+    # Takes GomaTask's Ctrl+Alt+Delete out of the Hyprland config too.
+    [[ $name != gomatask || ! -x $prefix/bin/$name ]] || "$prefix/bin/$name" shortcut off || true
     [[ -f $state/files ]] && xargs -d '\n' rm -f -- < "$state/files"
     rm -rf -- "$state" "$build"
     echo "Removed $name. Its settings and history were kept."

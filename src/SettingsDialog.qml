@@ -69,14 +69,28 @@ Dialog {
         Label { text: qsTr("Settings"); font.pixelSize: 17 }
 
         Card {
-            implicitHeight: 64
-            SwitchRow {
-                anchors.fill: parent
+            implicitHeight: general.implicitHeight + 24
+            ColumnLayout {
+                id: general
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
                 anchors.margins: 12
-                title: qsTr("Compact layout")
-                detail: qsTr("Smaller rows and more columns")
-                checked: backend.compact
-                onToggled: backend.compact = !backend.compact
+                spacing: 8
+                SwitchRow {
+                    title: qsTr("Compact layout")
+                    detail: qsTr("Smaller rows and more columns")
+                    checked: backend.compact
+                    onToggled: backend.compact = !backend.compact
+                }
+                SwitchRow {
+                    objectName: "shortcutSwitch"
+                    visible: backend.shortcutAvailable
+                    title: qsTr("Open with Ctrl+Alt+Delete")
+                    detail: qsTr("Instead of Omarchy's Close all windows")
+                    checked: backend.shortcut
+                    onToggled: backend.shortcut = !backend.shortcut
+                }
             }
         }
 

@@ -38,6 +38,10 @@ The cards along the top are tabs. **Processes** is the list; **CPU**, **Memory**
 - **What is using it?** (`Ctrl+L`, the plug): type a port such as `3000`, or a file, folder or drive, to see which programs hold it. Your own show at once; the system's need your password.
 - **Run a command** (`Ctrl+R`, the prompt): starts a program, optionally in a terminal.
 
+## Ctrl+Alt+Delete
+
+Switch on **Open with Ctrl+Alt+Delete** in Settings to have it open GomaTask on the process list, in place of Omarchy's "Close all windows". It is off until you ask. It adds `~/.config/hypr/gomatask.lua` and one line to `hyprland.lua`; switching it off, or removing GomaTask, takes both out.
+
 ## History, startup apps and services
 
 - **History** charts the last hour, six hours, day or week, and names the apps that were busiest at any moment. It is recorded by GomaBar, one line a minute, in `~/.local/state/gomatask`, and can be switched off or cleared in Settings.

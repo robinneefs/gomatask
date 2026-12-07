@@ -5,6 +5,7 @@
 #include <QKeySequence>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -17,6 +18,7 @@
 
 #include "appinfo.h"
 #include "backend.h"
+#include "shortcut.h"
 #include "theme.h"
 #include "translator.h"
 #include "units.h"
@@ -44,6 +46,19 @@ int tell(int argc, char *argv[], const char *message) {
 int main(int argc, char *argv[]) {
     if (argc == 3 && std::strcmp(argv[1], "select") == 0)
         return tell(argc, argv, argv[2]);
+    // `gomatask shortcut on|off`, so removing the app can take it along.
+    if (argc == 3 && std::strcmp(argv[1], "shortcut") == 0) {
+        QCoreApplication app(argc, argv);
+        const bool on = std::strcmp(argv[2], "on") == 0;
+        if (!on && std::strcmp(argv[2], "off") != 0)
+            return 2;
+        if (!on && !shortcut::enabled(shortcut::directory()))
+            return 0;
+        if (!shortcut::set(shortcut::directory(), on))
+            return 1;
+        QProcess::execute("hyprctl", {"reload"});
+        return 0;
+    }
     // For a shortcut that should always land on the list.
     if (argc == 2 && std::strcmp(argv[1], "processes") == 0)
         return tell(argc, argv, "processes");
