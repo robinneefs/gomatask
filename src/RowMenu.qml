@@ -8,7 +8,7 @@ Menu {
     id: root
     property var target: ({})
     property var info: ({})
-    readonly property bool actionable: info.own === true && info.self !== true
+    readonly property bool actionable: info.self !== true
     readonly property color red: theme.colors.red || "#f38ba8"
     signal act(string action, var target)
 

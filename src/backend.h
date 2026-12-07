@@ -10,6 +10,7 @@
 #include <QVariantMap>
 
 #include "appinfo.h"
+#include "history.h"
 #include "processmodel.h"
 #include "sampler.h"
 #include "warnings.h"
@@ -31,6 +32,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(bool compact READ compact WRITE setCompact NOTIFY compactChanged)
     Q_PROPERTY(QString tab READ tab WRITE setTab NOTIFY tabChanged)
+    Q_PROPERTY(bool recording READ recording WRITE setRecording NOTIFY recordingChanged)
     Q_PROPERTY(QVariantList hogs READ hogs NOTIFY hogsChanged)
     Q_PROPERTY(QVariantMap limits READ limits NOTIFY limitsChanged)
 
@@ -42,9 +44,11 @@ public:
         QString sys = "/sys";
         QString nvidiaSmi = "nvidia-smi";
         QString hyprctl = "hyprctl";
+        QString pkexec = "pkexec"; // for processes of other users
         int interval = 2000; // 0: sample only when refresh() is called
         QString settings = defaultSettings(); // empty: nothing is remembered
         QString shared = warnings::sharedFile(); // what the background reader found
+        QString records = history::directory(); // empty: no history
     };
 
     explicit Backend(QObject *parent = nullptr) : Backend(Options(), parent) {}
@@ -67,6 +71,13 @@ public:
     bool compact() const { return m_compact; }
     QString tab() const { return m_tab; }
     void setTab(const QString &tab);
+    bool recording() const { return m_recording; }
+    void setRecording(bool recording);
+    Q_INVOKABLE QVariantMap historyRange(int minutes) const;
+    Q_INVOKABLE QVariantList gameSessions() const;
+    Q_INVOKABLE void clearHistory();
+    // What the programs of this name hold, or 0 when none runs.
+    Q_INVOKABLE double memoryOf(const QString &program) const;
     // Shows the folder a program is in.
     Q_INVOKABLE void openLocation(const QString &path);
     void setCompact(bool compact);
@@ -111,6 +122,7 @@ signals:
     void errorChanged();
     void compactChanged();
     void tabChanged();
+    void recordingChanged();
     void hogsChanged();
     void limitsChanged();
     void revealed(); // an app asked for by reveal() is now selected
@@ -120,6 +132,7 @@ private:
     void show();
     void queryTools();
     void setError(const QString &error);
+    void sendAsAdministrator(const QStringList &pids, const char *signal, const QString &name);
     void setLimits(const warnings::Limits &limits);
     void watchForHogs();
     void readHardware();
@@ -162,6 +175,7 @@ private:
     QString m_error;
     bool m_compact = true;
     QString m_tab; // "" for the processes
+    bool m_recording = true;
     warnings::Limits m_limits;
     warnings::Tracker m_tracker;
     QElapsedTimer m_tracked;

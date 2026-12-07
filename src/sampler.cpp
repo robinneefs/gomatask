@@ -65,6 +65,7 @@ Snapshot Sampler::sample(double seconds, bool processes) {
     Snapshot snapshot;
     quint64 elapsed = 0;
     readTotals(snapshot.totals, seconds, &elapsed);
+    m_totals = snapshot.totals;
 
     if (!processes)
         return snapshot;

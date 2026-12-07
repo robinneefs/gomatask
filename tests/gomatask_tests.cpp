@@ -19,7 +19,9 @@
 #include "backend.h"
 #include "grouping.h"
 #include "theme.h"
+#include "games.h"
 #include "translator.h"
+#include "units.h"
 #include "warnings.h"
 #include "watch.h"
 
@@ -175,6 +177,8 @@ Backend::Options offline() {
     options.interval = 0;
     options.settings.clear();
     options.shared.clear();
+    options.records.clear();
+    options.pkexec.clear();
     return options;
 }
 
@@ -193,6 +197,16 @@ Snapshot sample(double alpha, double beta) {
         snapshot.processes << p;
     }
     return snapshot;
+}
+
+// Units that find nothing and can change nothing.
+Units::Options noUnits() {
+    Units::Options options;
+    options.systemctl = "/bin/false";
+    options.userAutostart = "/nowhere/user";
+    options.systemAutostart = "/nowhere/system";
+    options.hyprland = "/nowhere/autostart.lua";
+    return options;
 }
 
 } // namespace
@@ -304,6 +318,76 @@ private slots:
         QCOMPARE(gpu.value("gpuWattsLimit").toDouble(), 285.0);
         QCOMPARE(gpu.value("gpuFan").toDouble(), -1.0);
         QCOMPARE(gpu.value("gpuName").toString(), QString("Some Card"));
+    }
+
+    void recordsAMinuteAndReadsItBack() {
+        QTemporaryDir dir;
+        history::Recorder recorder(dir.path());
+        const QDateTime start = QDateTime::currentDateTime().addSecs(-600);
+        const QDateTime minute = QDateTime::fromSecsSinceEpoch(start.toSecsSinceEpoch() / 60 * 60);
+        recorder.add(minute, {{"cpu", 20}}, {{"1:1", "render", "Render", 40, 100}});
+        recorder.add(minute.addSecs(10), {{"cpu", 40}}, {{"1:1", "render", "Render", 20, 300}});
+        recorder.flush();
+        const QVariantList points = history::load(dir.path(), QDateTime::currentDateTime(), 60, 300).value("points").toList();
+        QCOMPARE(points.size(), 1);
+        const QVariantMap point = points.first().toMap();
+        QCOMPARE(point.value("cpu").toDouble(), 30.0);
+        QCOMPARE(point.value("cpuPeak").toDouble(), 40.0);
+        const QVariantMap app = point.value("apps").toList().first().toMap();
+        QCOMPARE(app.value("cpu").toDouble(), 30.0);
+        QCOMPARE(app.value("memory").toDouble(), 300.0);
+
+        history::prune(dir.path(), QDate::currentDate().addDays(30));
+        QVERIFY(history::load(dir.path(), QDateTime::currentDateTime(), 60, 300).value("points").toList().isEmpty());
+    }
+
+    void noticesGamesAndSumsThemUp() {
+        Proc reaper;
+        reaper.pid = 10;
+        reaper.name = "reaper";
+        reaper.command = "reaper SteamLaunch AppId=1";
+        Proc game;
+        game.pid = 11;
+        game.ppid = 10;
+        game.name = "game";
+        const games::State state = games::detect(R"([{"pid": 11, "class": "x", "title": "Fight", "fullscreen": 2},
+                                                     {"pid": 99, "class": "steam", "title": "Steam", "fullscreen": 2}])",
+                                                 {reaper, game});
+        QCOMPARE(state.name, QString("Fight"));
+        QVERIFY(state.fullscreen);
+
+        games::Sessions sessions;
+        const QDateTime start = QDateTime::fromSecsSinceEpoch(1000000);
+        QVERIFY(sessions.add(start, state, {{"gpuTemperature", 60}}).isEmpty());
+        QVERIFY(sessions.add(start.addSecs(400), state, {{"gpuTemperature", 75}}).isEmpty());
+        const QVariantMap ended = sessions.add(start.addSecs(500), {}, {});
+        QCOMPARE(ended.value("seconds").toDouble(), 400.0);
+        QCOMPARE(ended.value("gpuHottest").toDouble(), 75.0);
+    }
+
+    void switchesAutostartWithoutTouchingTheSystemFile() {
+        QTemporaryDir user, system;
+        const QByteArray entry = "[Desktop Entry]\nName=Printer\nExec=env X=1 /usr/bin/printer --tray\n";
+        QVERIFY(write(system.filePath("print.desktop"), entry));
+        QVERIFY(write(system.filePath("gnome.desktop"), "[Desktop Entry]\nName=No\nExec=no\nOnlyShowIn=GNOME;\n"));
+        auto list = [&] { return Units::autostart(user.path(), system.path()); };
+        QCOMPARE(list().size(), 1);
+        QCOMPARE(list().first().toMap().value("program").toString(), QString("printer"));
+
+        QVERIFY(Units::setAutostart(user.path(), system.path(), "print.desktop", false));
+        QVERIFY(!list().first().toMap().value("enabled").toBool());
+        QFile untouched(system.filePath("print.desktop"));
+        QVERIFY(untouched.open(QIODevice::ReadOnly));
+        QCOMPARE(untouched.readAll(), entry);
+
+        // Back on, the override is removed rather than left to go stale.
+        QVERIFY(Units::setAutostart(user.path(), system.path(), "print.desktop", true));
+        QVERIFY(!QFile::exists(user.filePath("print.desktop")));
+        QVERIFY(!Units::setAutostart(user.path(), system.path(), "../x.desktop", false));
+
+        QCOMPARE(Units::parseShow("Id=a.service\nMemoryCurrent=5\n\nId=b.service\n").value("a.service").value("MemoryCurrent"), QString("5"));
+        QVERIFY(Units::critical("pipewire.service"));
+        QVERIFY(!Units::critical("printer.service"));
     }
 
     void warnsOnlyWhenSomethingLasts() {
@@ -619,6 +703,7 @@ private slots:
         Backend backend(offline());
         backend.apply(sample(50, 10));
 
+        Units units(noUnits());
         QQmlApplicationEngine engine;
         QStringList warnings;
         connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
@@ -628,6 +713,7 @@ private slots:
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("units", &units);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -687,7 +773,7 @@ private slots:
 
         // Every tab opens without a warning, and Delete does nothing while the
         // list is out of sight.
-        const QStringList tabs{"", "cpu", "memory", "gpu", "disk", "network"};
+        const QStringList tabs{"", "cpu", "memory", "gpu", "disk", "network", "history", "startup", "services"};
         for (int i = 0; i < tabs.size(); ++i) {
             QTest::keyClick(window, Qt::Key(Qt::Key_1 + i), Qt::ControlModifier);
             QTest::qWait(50);

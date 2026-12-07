@@ -23,7 +23,7 @@ Rectangle {
 
     Layout.fillWidth: true
     Layout.preferredWidth: 1
-    implicitHeight: compact ? 50 : 116
+    implicitHeight: compact ? 54 : 116
     radius: theme.radius
     color: current ? Qt.tint(theme.background, Qt.alpha(tint, 0.13))
                    : theme.colors.dark_background || Qt.darker(theme.background, 1.2)

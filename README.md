@@ -17,6 +17,13 @@ omarchy plugin enable ggenie.gomatask
 
 The cards along the top are tabs. **Processes** is the list; **CPU**, **Memory**, **GPU**, **Disk** and **Network** each show that part in detail: every CPU thread, where memory is, the graphics card, each drive and each network link. `Ctrl+1` to `Ctrl+6` or `Ctrl+PgUp`/`PgDn` switch between them, and `Esc` returns to the processes.
 
+## History, startup apps and services
+
+- **History** charts the last hour, six hours, day or week, and names the apps that were busiest at any moment. It is recorded by the bar widget, one line a minute, in `~/.local/state/gomatask`, and can be switched off or cleared in Settings.
+- **Startup** lists what starts at login with its memory, and switches autostart entries and your own services on or off. System files are never edited.
+- **Services** lists your services and the system's, with start, stop and restart. The system's ask for your password.
+- **Games:** warnings stay quiet while a game fills the screen, and a game of five minutes or more is summed up afterwards.
+
 ## Keys
 
 | Key | Does |

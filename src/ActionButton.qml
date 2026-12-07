@@ -11,6 +11,7 @@ Rectangle {
     property bool solid: false
     property bool checked: false
     property bool centered: false // for a button that is only a symbol
+    property bool small: false
     signal clicked()
 
     readonly property color red: theme.colors.red || "#f38ba8"
@@ -37,6 +38,7 @@ Rectangle {
         text: button.text
         color: button.ink
         font.bold: button.danger
+        font.pixelSize: button.small ? 10 : backend.compact ? 11 : 13
     }
     Rectangle {
         id: hint

@@ -27,6 +27,7 @@ Limits Limits::load(const QString &settings) {
     limits.memory = std::clamp(file.value("warnings/memory", limits.memory).toInt(), 1, 1024);
     limits.minutes = std::clamp(file.value("warnings/minutes", limits.minutes).toInt(), 0, 120);
     limits.ignored = file.value("warnings/ignored").toStringList();
+    limits.quietGames = file.value("warnings/quietGames", limits.quietGames).toBool();
     return limits;
 }
 
@@ -39,6 +40,7 @@ void Limits::save(const QString &settings) const {
     file.setValue("warnings/memory", memory);
     file.setValue("warnings/minutes", minutes);
     file.setValue("warnings/ignored", ignored);
+    file.setValue("warnings/quietGames", quietGames);
 }
 
 void Tracker::Streak::add(bool over, double seconds) {

@@ -17,6 +17,7 @@ struct Limits {
     int cpu = 25;    // percent of the whole processor
     int memory = 8;  // GB
     int minutes = 3; // how long it has to last
+    bool quietGames = true; // say nothing while a game fills the screen
     QStringList ignored; // process names
 
     static Limits load(const QString &settings);

@@ -16,6 +16,7 @@
 #include <pwd.h>
 #include <unistd.h>
 
+#include "games.h"
 #include "grouping.h"
 #include "watch.h"
 
@@ -53,6 +54,7 @@ Backend::Backend(const Options &options, QObject *parent)
         m_view = saved.value("show", m_view).toString();
         m_sortKey = saved.value("sort", m_sortKey).toString();
         m_descending = saved.value("descending", m_descending).toBool();
+        m_recording = saved.value("history", m_recording).toBool();
     }
     m_limits = warnings::Limits::load(m_options.settings);
 
@@ -386,6 +388,7 @@ void Backend::send(const QVariantMap &target, const QString &action) {
         return;
 
     bool denied = false;
+    QStringList others; // another user's, so they need a password
     for (const QVariant &entry : target.value("processes").toList()) {
         const QVariantMap process = entry.toMap();
         const int pid = process.value("pid").toInt();
@@ -396,6 +399,8 @@ void Backend::send(const QVariantMap &target, const QString &action) {
         if (Sampler::startTime(pid) != process.value("started").toString().toULongLong())
             continue;
         if (::kill(pid, signal) != 0) {
+            if (errno == EPERM)
+                others << QString::number(pid);
             denied = denied || errno == EPERM;
             continue;
         }
@@ -403,11 +408,30 @@ void Backend::send(const QVariantMap &target, const QString &action) {
         if (signal == SIGTERM)
             ::kill(pid, SIGCONT);
     }
-    setError(denied ? tr("%1 belongs to another user, so it needs administrator rights.")
-                          .arg(target.value("name").toString())
-                    : QString());
+    setError(denied && m_options.pkexec.isEmpty()
+                 ? tr("%1 belongs to another user, so it needs administrator rights.").arg(target.value("name").toString())
+                 : QString());
+    if (!others.isEmpty() && !m_options.pkexec.isEmpty()) {
+        sendAsAdministrator(others, signal == SIGKILL ? "KILL" : signal == SIGSTOP ? "STOP"
+                                    : signal == SIGCONT ? "CONT" : "TERM",
+                            target.value("name").toString());
+    }
     if (m_options.interval > 0)
         QTimer::singleShot(400, this, &Backend::refresh);
+}
+
+// The system's own dialog asks for the password; this app never sees it.
+void Backend::sendAsAdministrator(const QStringList &pids, const char *signal, const QString &name) {
+    auto *process = new QProcess(this);
+    connect(process, &QProcess::finished, this, [this, process, name](int code) {
+        // 126 is a dismissed password prompt, which needs no complaint.
+        if (code != 0 && code != 126)
+            setError(tr("Couldn't change %1.").arg(name));
+        process->deleteLater();
+        if (m_options.interval > 0)
+            refresh();
+    });
+    process->start(m_options.pkexec, QStringList{"/usr/bin/kill", "-s", signal, "--"} + pids);
 }
 
 void Backend::select(const QString &id) {
@@ -565,7 +589,7 @@ void Backend::readHardware() {
 
 QVariantMap Backend::limits() const {
     return {{"enabled", m_limits.enabled}, {"cpu", m_limits.cpu}, {"memory", m_limits.memory},
-            {"minutes", m_limits.minutes}, {"ignored", m_limits.ignored}};
+            {"minutes", m_limits.minutes}, {"ignored", m_limits.ignored}, {"quietGames", m_limits.quietGames}};
 }
 
 void Backend::setLimits(const warnings::Limits &limits) {
@@ -589,6 +613,8 @@ void Backend::setLimit(const QString &name, int value) {
         limits.memory = value;
     else if (name == "minutes")
         limits.minutes = value;
+    else if (name == "quietGames")
+        limits.quietGames = value != 0;
     setLimits(limits);
 }
 
@@ -639,6 +665,35 @@ void Backend::setTab(const QString &tab) {
     m_tab = tab;
     remember("tab", tab);
     emit tabChanged();
+}
+
+void Backend::setRecording(bool recording) {
+    if (recording == m_recording)
+        return;
+    m_recording = recording;
+    remember("history", recording);
+    emit recordingChanged();
+}
+
+QVariantMap Backend::historyRange(int minutes) const {
+    return history::load(m_options.records, QDateTime::currentDateTime(), std::clamp(minutes, 1, 10080), 300);
+}
+
+QVariantList Backend::gameSessions() const {
+    return games::load(m_options.records, 5);
+}
+
+void Backend::clearHistory() {
+    if (!m_options.records.isEmpty())
+        history::clear(m_options.records);
+}
+
+double Backend::memoryOf(const QString &program) const {
+    double total = 0;
+    for (const Row &row : m_all)
+        if (row.process == program)
+            total += row.memory;
+    return total;
 }
 
 void Backend::openLocation(const QString &path) {

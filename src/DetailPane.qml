@@ -14,7 +14,7 @@ Rectangle {
     readonly property bool compact: backend.compact || height < 600
     readonly property int small: compact ? 10 : 11
     readonly property bool has: info.id !== undefined
-    readonly property bool actionable: has && info.own === true && info.self !== true
+    readonly property bool actionable: has && info.self !== true
 
     color: theme.colors.dark_background || Qt.darker(theme.background, 1.2)
 
@@ -171,7 +171,7 @@ Rectangle {
             textFormat: Text.PlainText
             text: backend.error !== "" ? backend.error
                 : pane.has && pane.info.self ? qsTr("This is GomaTask itself.")
-                : pane.has && !pane.info.own ? qsTr("Run by another user, so it can't be ended from here.") : ""
+                : pane.has && !pane.info.own ? qsTr("Run by another user: you'll be asked for your password.") : ""
             color: backend.error !== "" ? (theme.colors.red || theme.accent) : theme.foreground
             opacity: backend.error !== "" ? 1 : 0.6
             font.pixelSize: pane.small

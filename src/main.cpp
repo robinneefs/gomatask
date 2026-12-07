@@ -19,6 +19,7 @@
 #include "backend.h"
 #include "theme.h"
 #include "translator.h"
+#include "units.h"
 #include "warnings.h"
 #include "watch.h"
 
@@ -82,6 +83,7 @@ int main(int argc, char *argv[]) {
 
     Theme theme;
     Backend backend;
+    Units units;
 
     QQmlApplicationEngine engine;
     engine.addImageProvider("icon", new IconProvider);
@@ -89,6 +91,7 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
+    engine.rootContext()->setContextProperty("units", &units);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;

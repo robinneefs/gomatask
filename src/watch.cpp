@@ -6,6 +6,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSettings>
 #include <QProcess>
 #include <QTimer>
 
@@ -15,6 +16,8 @@
 #include <sys/prctl.h>
 
 #include "backend.h"
+#include "games.h"
+#include "history.h"
 #include "sampler.h"
 #include "warnings.h"
 
@@ -99,18 +102,54 @@ int watch(int argc, char *argv[]) {
     warnings::Tracker tracker;
     QVariantList hogs;
     QElapsedTimer scanned;
+    const QString records = history::directory();
+    history::Recorder recorder(records);
+    games::Sessions sessions;
+    history::prune(records, QDate::currentDate());
     auto scan = [&] {
         const double seconds = scanned.isValid() ? scanned.restart() / 1000.0 : 0;
         if (!scanned.isValid())
             scanned.start();
         const QVector<Proc> all = processes.sample(seconds).processes;
-        hogs = tracker.update(warnings::usage(all, names), seconds, warnings::Limits::load(settings));
+        const warnings::Limits limits = warnings::Limits::load(settings);
+        const QVector<warnings::Usage> apps = warnings::usage(all, names);
+        hogs = tracker.update(apps, seconds, limits);
+
+        QProcess clients;
+        clients.start("hyprctl", {"clients", "-j"});
+        const games::State game = clients.waitForFinished(1000)
+            ? games::detect(clients.readAllStandardOutput(), all) : games::State();
+        if (game.fullscreen && limits.quietGames)
+            hogs.clear();
         warnings::write(warnings::sharedFile(), hogs);
+
+        if (seconds <= 0 || !QSettings(settings, QSettings::IniFormat).value("history", true).toBool())
+            return;
+        const Totals t = processes.totals();
+        const QVariantMap totals{
+            {"cpu", t.cpu}, {"cpuTemperature", t.cpuTemperature},
+            {"memory", t.memoryTotal ? 100.0 * t.memoryUsed / t.memoryTotal : 0},
+            {"gpu", gpu.value("gpu").toDouble()}, {"gpuTemperature", gpu.value("gpuTemperature").toDouble()}};
+        const QDateTime now = QDateTime::currentDateTime();
+        recorder.add(now, totals, apps);
+        const QVariantMap session = sessions.add(now, game, totals);
+        if (!session.isEmpty()) {
+            games::save(records, session);
+            QProcess::startDetached("omarchy-notification-send",
+                {"GomaTask", QCoreApplication::translate("watch", "%1: %2 min. CPU up to %3 °C, GPU up to %4 °C.")
+                    .arg(session.value("name").toString())
+                    .arg(qRound(session.value("seconds").toDouble() / 60))
+                    .arg(qRound(session.value("cpuHottest").toDouble()))
+                    .arg(qRound(session.value("gpuHottest").toDouble()))});
+        }
     };
     scan();
     QTimer scanTimer;
     QObject::connect(&scanTimer, &QTimer::timeout, &app, scan);
     scanTimer.start(10000);
+    QTimer daily;
+    QObject::connect(&daily, &QTimer::timeout, &app, [&] { history::prune(records, QDate::currentDate()); });
+    daily.start(3600000);
 
     QElapsedTimer since;
     since.start();
@@ -132,6 +171,7 @@ int watch(int argc, char *argv[]) {
     QTimer::singleShot(500, &app, read);
 
     const int result = app.exec();
+    recorder.flush();
     monitor.kill();
     monitor.waitForFinished(500);
     return result;

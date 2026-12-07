@@ -128,6 +128,13 @@ Dialog {
                     to: 30
                     onChanged: value => backend.setLimit("minutes", value)
                 }
+                SwitchRow {
+                    visible: dialog.limits.enabled
+                    title: qsTr("Quiet during games")
+                    detail: qsTr("No warnings while a game fills the screen")
+                    checked: dialog.limits.quietGames
+                    onToggled: backend.setLimit("quietGames", !dialog.limits.quietGames)
+                }
                 Label {
                     visible: dialog.limits.enabled && dialog.limits.ignored.length > 0
                     Layout.topMargin: 4
@@ -149,6 +156,27 @@ Dialog {
                         }
                     }
                 }
+            }
+        }
+
+        Card {
+            implicitHeight: records.implicitHeight + 22
+            RowLayout {
+                id: records
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 11
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                spacing: 10
+                SwitchRow {
+                    title: qsTr("Record history")
+                    detail: qsTr("Kept on this computer for a week")
+                    checked: backend.recording
+                    onToggled: backend.recording = !backend.recording
+                }
+                ActionButton { implicitHeight: 28; text: qsTr("Clear"); onClicked: backend.clearHistory() }
             }
         }
 

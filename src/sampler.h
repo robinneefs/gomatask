@@ -54,6 +54,7 @@ public:
     // seconds is the time since the previous call.
     // Without processes only the totals are read, which is far cheaper.
     Snapshot sample(double seconds, bool processes = true);
+    const Totals &totals() const { return m_totals; } // of the last sample
 
     // The start time of a live process, or 0 when it is gone.
     static quint64 startTime(int pid, const QString &proc = "/proc");
@@ -69,6 +70,7 @@ private:
 
     QString m_proc;
     QString m_sys;
+    Totals m_totals;
     Hardware m_hardware;
     QHash<int, Previous> m_previous;
     quint64 m_cpuTotal = 0;

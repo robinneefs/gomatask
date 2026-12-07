@@ -25,9 +25,20 @@ ApplicationWindow {
     readonly property bool compact: backend.compact
     // The open tab: "" for the processes, or the part of the machine.
     property string view: backend.tab
-    onViewChanged: backend.tab = view
+    onViewChanged: {
+        backend.tab = view
+        search.text = view === "services" ? serviceFilter : backend.filter
+    }
     readonly property bool listing: view === ""
-    readonly property var tabs: ["", "cpu", "memory", "gpu", "disk", "network"]
+    readonly property var tabs: ["", "cpu", "memory", "gpu", "disk", "network", "history", "startup", "services"]
+    readonly property bool hardwareShown: ["cpu", "memory", "gpu", "disk", "network"].indexOf(view) >= 0
+    property string serviceFilter: ""
+    function titleOf(name) {
+        return name === "cpu" ? "CPU" : name === "gpu" ? "GPU" : name === "memory" ? qsTr("Memory")
+            : name === "disk" ? qsTr("Disk") : name === "network" ? qsTr("Network")
+            : name === "history" ? qsTr("History") : name === "startup" ? qsTr("Startup apps")
+            : name === "services" ? qsTr("Services") : ""
+    }
     function openView(name) {
         view = name
         // Typing or Delete must not reach a list that is out of sight.
@@ -37,7 +48,7 @@ ApplicationWindow {
 
     readonly property bool wide: width >= 1000
     readonly property bool typing: search.activeFocus
-    readonly property bool asking: confirm.visible || settings.visible || rowMenu.visible
+    readonly property bool asking: confirm.visible || settings.visible || rowMenu.visible || question.visible
     readonly property var stats: backend.stats
     readonly property var history: backend.history
 
@@ -84,7 +95,7 @@ ApplicationWindow {
     // doesn't, unless the desktop depends on it.
     function act(action, pid) {
         const info = backend.selected
-        if (!listing || info.id === undefined || !info.own || info.self || asking) return
+        if (!listing || info.id === undefined || info.self || asking) return
         // The highlight stays on what is being asked about.
         backend.selectedId = info.id
         carryOut(action, backend.target(pid))
@@ -92,7 +103,7 @@ ApplicationWindow {
 
     function carryOut(action, target) {
         if (target.count === undefined) return
-        if (action === "resume" || (action === "suspend" && !target.critical)) {
+        if (action === "resume" || (action === "suspend" && !target.critical && target.own)) {
             backend.send(target, action)
             return
         }
@@ -116,12 +127,12 @@ ApplicationWindow {
     Shortcut { sequence: "?"; enabled: !win.typing && !win.asking; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Q"; enabled: !win.typing && !win.asking; onActivated: Qt.quit() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
-    Shortcut { sequence: "/"; enabled: !win.typing && !win.asking; onActivated: { win.view = ""; search.forceActiveFocus() } }
-    Shortcut { sequence: "Ctrl+F"; enabled: !win.asking; onActivated: { win.view = ""; search.forceActiveFocus() } }
+    Shortcut { sequence: "/"; enabled: !win.typing && !win.asking; onActivated: { if (win.view !== "services") win.view = ""; search.forceActiveFocus() } }
+    Shortcut { sequence: "Ctrl+F"; enabled: !win.asking; onActivated: { if (win.view !== "services") win.view = ""; search.forceActiveFocus() } }
     Shortcut {
         sequence: "Escape"
         enabled: !win.asking && !help.visible
-        onActivated: { if (win.listing) search.text = ""; else win.view = ""; list.forceActiveFocus() }
+        onActivated: { if (win.listing || (win.view === "services" && search.text !== "")) search.text = ""; else win.view = ""; list.forceActiveFocus() }
     }
     Shortcut { sequence: "Space"; enabled: !win.typing && !win.asking; onActivated: backend.paused = !backend.paused }
     Shortcut { sequence: "Down"; enabled: !win.asking && win.listing; onActivated: { backend.selectOffset(1); list.reveal() } }
@@ -141,6 +152,9 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+4"; enabled: !win.asking; onActivated: win.openView("gpu") }
     Shortcut { sequence: "Ctrl+5"; enabled: !win.asking; onActivated: win.openView("disk") }
     Shortcut { sequence: "Ctrl+6"; enabled: !win.asking; onActivated: win.openView("network") }
+    Shortcut { sequence: "Ctrl+7"; enabled: !win.asking; onActivated: win.openView("history") }
+    Shortcut { sequence: "Ctrl+8"; enabled: !win.asking; onActivated: win.openView("startup") }
+    Shortcut { sequence: "Ctrl+9"; enabled: !win.asking; onActivated: win.openView("services") }
     Shortcut { sequence: "Ctrl+PgDown"; enabled: !win.asking; onActivated: win.step(1) }
     Shortcut { sequence: "Ctrl+PgUp"; enabled: !win.asking; onActivated: win.step(-1) }
     Shortcut { sequence: "Menu"; enabled: !win.asking && win.listing; onActivated: win.openMenu(null) }
@@ -172,6 +186,7 @@ ApplicationWindow {
             // The tabs: the processes, then the machine part by part.
             RowLayout {
                 Layout.fillWidth: true
+                Layout.fillHeight: false
                 Layout.margins: win.compact ? 8 : 12
                 spacing: win.compact ? 6 : 8
 
@@ -245,6 +260,33 @@ ApplicationWindow {
                     values: win.history.network || []
                     maximum: Math.max(1048576, ...(win.history.network || []))
                 }
+                ColumnLayout {
+                    Layout.preferredWidth: win.compact ? 100 : 128
+                    Layout.maximumWidth: Layout.preferredWidth
+                    // As tall as a card; left to itself it takes the window.
+                    Layout.fillHeight: false
+                    Layout.preferredHeight: win.compact ? 54 : 116
+                    Layout.maximumHeight: Layout.preferredHeight
+                    spacing: 2
+                    Repeater {
+                        model: [
+                            { key: "history", label: qsTr("History") },
+                            { key: "startup", label: qsTr("Startup") },
+                            { key: "services", label: qsTr("Services") }
+                        ]
+                        ActionButton {
+                            required property var modelData
+                            objectName: "tab-" + modelData.key
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            implicitHeight: win.compact ? 16 : 30
+                            small: win.compact
+                            text: modelData.label
+                            checked: win.view === modelData.key
+                            onClicked: win.openView(modelData.key)
+                        }
+                    }
+                }
             }
 
             // What belongs to the open tab, with pause and settings on all of them.
@@ -261,13 +303,12 @@ ApplicationWindow {
                     visible: !win.listing
                     Layout.preferredHeight: win.controlHeight
                     verticalAlignment: Text.AlignVCenter
-                    text: win.view === "cpu" ? "CPU" : win.view === "gpu" ? "GPU" : win.view === "memory" ? qsTr("Memory")
-                        : win.view === "disk" ? qsTr("Disk") : qsTr("Network")
+                    text: win.titleOf(win.view)
                     font.pixelSize: win.compact ? 15 : 19
                     font.weight: Font.DemiBold
                 }
                 Label {
-                    visible: !win.listing
+                    visible: !win.listing && win.view !== "services"
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: win.view === "cpu" ? backend.hardware.model || "" : win.view === "gpu" ? win.stats.gpuName || "" : ""
@@ -276,7 +317,7 @@ ApplicationWindow {
                 }
 
                 Rectangle {
-                    visible: win.listing
+                    visible: win.listing || win.view === "services"
                     Layout.fillWidth: true
                     implicitHeight: win.controlHeight
                     radius: Math.min(5, theme.radius)
@@ -303,10 +344,13 @@ ApplicationWindow {
                         selectionColor: theme.accent
                         selectedTextColor: theme.accentForeground
                         clip: true
-                        onTextChanged: backend.filter = text
+                        onTextChanged: {
+                            if (win.view === "services") win.serviceFilter = text
+                            else if (win.listing) backend.filter = text
+                        }
                         Connections {
                             target: backend
-                            function onViewChanged() { if (search.text !== backend.filter) search.text = backend.filter }
+                            function onViewChanged() { if (win.listing && search.text !== backend.filter) search.text = backend.filter }
                         }
                         onAccepted: list.forceActiveFocus()
                     }
@@ -314,7 +358,7 @@ ApplicationWindow {
                         anchors.fill: search
                         verticalAlignment: Text.AlignVCenter
                         visible: search.text === ""
-                        text: qsTr("Filter by name, PID or command")
+                        text: win.view === "services" ? qsTr("Filter services") : qsTr("Filter by name, PID or command")
                         opacity: 0.45
                     }
                 }
@@ -374,12 +418,37 @@ ApplicationWindow {
 
             HardwareView {
                 objectName: "hardware"
-                visible: !win.listing
+                visible: win.hardwareShown
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 format: fmt
-                part: win.view
+                part: win.hardwareShown ? win.view : ""
                 onShowApp: key => { win.view = ""; backend.reveal(key); list.forceActiveFocus() }
+            }
+
+            HistoryView {
+                objectName: "history"
+                visible: win.view === "history"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                format: fmt
+            }
+            StartupView {
+                objectName: "startup"
+                visible: win.view === "startup"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                format: fmt
+                onAsk: (title, detail, accept) => question.ask(title, detail, accept)
+            }
+            ServicesView {
+                objectName: "services"
+                visible: win.view === "services"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                format: fmt
+                filter: win.serviceFilter
+                onAsk: (title, detail, accept) => question.ask(title, detail, accept)
             }
 
             RowLayout {
@@ -640,7 +709,7 @@ ApplicationWindow {
                         { keys: "/", action: qsTr("Filter"), list: true },
                         { keys: "↑↓", action: qsTr("Select"), list: true },
                         { keys: "Del", action: qsTr("End"), list: true },
-                        { keys: "Ctrl 1–6", action: qsTr("Tabs"), list: false },
+                        { keys: "Ctrl 1–9", action: qsTr("Tabs"), list: false },
                         { keys: "?", action: qsTr("Shortcuts"), list: false }
                     ]
                     delegate: Row {
@@ -706,6 +775,13 @@ ApplicationWindow {
             }
             Label {
                 Layout.fillWidth: true
+                visible: confirm.target.own === false
+                wrapMode: Text.Wrap
+                opacity: 0.7
+                text: qsTr("It belongs to another user, so your password is asked for next.")
+            }
+            Label {
+                Layout.fillWidth: true
                 visible: confirm.target.critical === true
                 wrapMode: Text.Wrap
                 color: theme.colors.red || theme.accent
@@ -726,6 +802,14 @@ ApplicationWindow {
             }
         }
         onOpened: contentItem.forceActiveFocus()
+        onClosed: list.forceActiveFocus()
+    }
+
+    Question {
+        id: question
+        objectName: "question"
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(440, win.width - 40)
         onClosed: list.forceActiveFocus()
     }
 
@@ -774,7 +858,7 @@ ApplicationWindow {
                     { keys: "Space", action: qsTr("Pause updates") },
                     { keys: "Tab", action: qsTr("All, apps or background") },
                     { keys: "1 – 5", action: qsTr("Sort by CPU, memory, GPU, disk or name") },
-                    { keys: "Ctrl 1–6", action: qsTr("Switch tabs") },
+                    { keys: "Ctrl 1–9", action: qsTr("Switch tabs") },
                     { keys: "Esc", action: qsTr("Back to processes, or clear the filter") },
                     { keys: "Ctrl ,", action: qsTr("Settings") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
