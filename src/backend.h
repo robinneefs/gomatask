@@ -153,7 +153,7 @@ private:
     bool m_paused = false;
     bool m_holdOrder = false;
     QString m_error;
-    bool m_compact = false;
+    bool m_compact = true;
     warnings::Limits m_limits;
     warnings::Tracker m_tracker;
     QElapsedTimer m_tracked;

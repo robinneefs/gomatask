@@ -46,7 +46,7 @@ Backend::Backend(const Options &options, QObject *parent)
     : QObject(parent), m_options(options), m_sampler(options.proc, options.sys) {
     m_pool.setMaxThreadCount(1);
     if (!m_options.settings.isEmpty())
-        m_compact = QSettings(m_options.settings, QSettings::IniFormat).value("compact").toBool();
+        m_compact = QSettings(m_options.settings, QSettings::IniFormat).value("compact", m_compact).toBool();
     m_limits = warnings::Limits::load(m_options.settings);
 
     connect(&m_gpuQuery, &QProcess::finished, this, [this] {

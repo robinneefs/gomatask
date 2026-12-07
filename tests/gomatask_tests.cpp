@@ -356,9 +356,9 @@ private slots:
         QTemporaryDir dir;
         Backend::Options options = offline();
         options.settings = dir.filePath("settings.ini");
-        QVERIFY(!Backend(options).compact());
-        Backend(options).setCompact(true);
         QVERIFY(Backend(options).compact());
+        Backend(options).setCompact(false);
+        QVERIFY(!Backend(options).compact());
     }
 
     void filtersSortsAndHoldsTheOrder() {
@@ -637,7 +637,7 @@ private slots:
         QTest::keyClick(window, Qt::Key_Comma, Qt::ControlModifier);
         QTRY_VERIFY(settings->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_Space);
-        QVERIFY(backend.compact());
+        QVERIFY(!backend.compact());
         QVERIFY(backend.paused());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!settings->property("visible").toBool());

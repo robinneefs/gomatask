@@ -52,7 +52,7 @@ When an app stays over a limit (25% of the CPU or 8 GB of memory for 3 minutes, 
 
 ## Settings
 
-**Compact layout** shrinks everything and adds PID, user, threads and VRAM columns. Settings are kept in `~/.config/gomatask/settings.ini`.
+**Compact layout**, on by default, keeps rows small and shows PID, user, threads and VRAM columns where there is room. Turn it off for a roomier look. Settings are kept in `~/.config/gomatask/settings.ini`.
 
 ## Build
 
