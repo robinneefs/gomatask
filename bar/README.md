@@ -12,6 +12,14 @@ omarchy plugin add https://github.com/robinneefs/gomabar --enable
 
 Enabling it builds a small reader for the numbers, which takes about a minute. It is installed to `~/.local/bin/gomabar` without a password. It needs `gcc`, `make`, `cmake` and Qt 6 (`qt6-base`, `qt6-declarative`, `qt6-svg`); if any are missing, a notification offers to add them.
 
+## Update
+
+```bash
+omarchy plugin update ggenie.gomabar
+```
+
+Omarchy's shell keeps showing the version it already loaded, so GomaBar rebuilds its reader and then offers to **Restart bar**. `omarchy restart shell` does the same.
+
 ## Customize
 
 Left click, then **Customize**: choose the readings and their graphs, how they look, and when to warn. The warning limits are shared with GomaTask, so changing them in either changes both.
