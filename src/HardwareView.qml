@@ -32,26 +32,32 @@ Item {
         spacing: 8
         Rectangle { visible: parent.mark.a > 0; implicitWidth: 7; implicitHeight: 7; radius: 2; color: parent.mark }
         Label { Layout.fillWidth: true; text: parent.name; opacity: 0.55; elide: Text.ElideRight }
-        Label { textFormat: Text.PlainText; text: parent.value }
+        Value { text: parent.value }
     }
 
     // A large graph with its latest value.
     component Chart: Panel {
         id: chart
         property var values: []
-        property real maximum: 100
-        property int plot: view.compact ? 80 : 110
+        property string unit: "percent"
+        property real limit: 0
+        property real total: 0
+        property string key
+        property int least: view.compact ? 80 : 110
         Layout.preferredWidth: 1
         Layout.fillHeight: true
         fill: true
         big: true
-        Graph {
+        Plot {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.preferredHeight: chart.plot
-            dot: true
+            format: view.format
             values: chart.values
-            maximum: chart.maximum
+            unit: chart.unit
+            limit: chart.limit
+            total: chart.total
+            key: chart.key
+            least: chart.least
             color: chart.tint
         }
     }
@@ -84,7 +90,8 @@ Item {
                     spacing: 8
                     AppIcon { implicitWidth: 14; implicitHeight: 14; icon: leader.app.icon || ""; name: leader.app.name || "" }
                     Label { Layout.fillWidth: true; textFormat: Text.PlainText; text: leader.app.name || ""; elide: Text.ElideRight }
-                    Label { text: view.format.bytes(leader.app.value || 0) }
+                    // Above the row's own click, so the figure copies.
+                    Value { z: 1; text: view.format.bytes(leader.app.value || 0) }
                 }
                 // Its size against the biggest one.
                 Rectangle {
@@ -106,6 +113,7 @@ Item {
                 MouseArea {
                     id: over
                     anchors.fill: parent
+                    z: -1
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: view.showApp(leader.app.key)
@@ -152,6 +160,7 @@ Item {
                     note: view.format.percent(view.stats.cpu || 0)
                     tint: view.blue
                     values: view.history.cpu || []
+                    key: "cpu"
                 }
                 Panel {
                     Layout.fillWidth: false
@@ -190,6 +199,7 @@ Item {
                     readonly property int count: processor.threads.filter(t => !processor.hybrid || t.efficiency === (index === 1)).length
                     fill: true
                     Layout.fillHeight: true
+                    note: qsTr("each 0–100%")
                     title: !processor.hybrid ? qsTr("EACH THREAD") : index === 0 ? qsTr("PERFORMANCE CORES") : qsTr("EFFICIENCY CORES")
                     tint: view.blue
 
@@ -225,14 +235,17 @@ Item {
                                 border.color: Qt.alpha(view.blue, 0.22 + heat * 0.6)
                                 Behavior on color { ColorAnimation { duration: 300 } }
 
+                                // Too small for lines: every cell runs from 0 to 100%.
                                 Graph {
                                     anchors.fill: parent
                                     anchors.margins: 1
                                     values: view.past("thread " + cell.thread.index)
+                                    slots: backend.span
                                     color: view.blue
+                                    guides: false
                                 }
                                 Label { x: 6; y: 3; text: cell.thread.index === undefined ? "" : cell.thread.index; font.pixelSize: 10; opacity: 0.55 }
-                                Label {
+                                Value {
                                     anchors.right: parent.right
                                     anchors.rightMargin: 6
                                     y: 3
@@ -296,7 +309,7 @@ Item {
             }
             RowLayout {
                 spacing: view.gap
-                Chart { title: qsTr("IN USE"); note: view.format.bytes(info.used); tint: view.magenta; values: view.history.memory || [] }
+                Chart { title: qsTr("IN USE"); note: view.format.bytes(info.used); tint: view.magenta; values: view.history.memory || []; total: info.total || 0; key: "memory" }
                 Leaders { title: qsTr("BIGGEST APPS"); tint: view.magenta; apps: view.hardware.topMemory || []; Layout.preferredWidth: 1; Layout.fillHeight: true }
             }
         }
@@ -316,14 +329,16 @@ Item {
                 columnSpacing: view.gap
                 rowSpacing: view.gap
                 uniformCellWidths: true
-                Chart { title: qsTr("USAGE"); note: view.format.number(view.stats.gpu, 0) + "%"; tint: view.green; values: view.history.gpu || [] }
+                Chart { title: qsTr("USAGE"); note: view.format.number(view.stats.gpu, 0) + "%"; tint: view.green; values: view.history.gpu || []; key: "gpu" }
                 Chart {
                     visible: view.stats.vramTotal > 0
                     title: qsTr("VIDEO MEMORY")
                     note: view.format.bytes(view.stats.vramUsed) + " / " + view.format.bytes(view.stats.vramTotal)
                     tint: view.green
                     values: view.past("vram")
-                    maximum: view.stats.vramTotal || 100
+                    unit: "bytes"
+                    limit: view.stats.vramTotal || 0
+                    key: "vram"
                 }
                 Chart {
                     visible: view.stats.gpuWatts >= 0
@@ -331,9 +346,11 @@ Item {
                     note: view.format.number(view.stats.gpuWatts, 0) + (view.stats.gpuWattsLimit > 0 ? " / " + view.format.number(view.stats.gpuWattsLimit, 0) : "") + " W"
                     tint: view.yellow
                     values: view.past("watts")
-                    maximum: view.stats.gpuWattsLimit > 0 ? view.stats.gpuWattsLimit : view.peak(view.past("watts"), 100)
+                    unit: "watts"
+                    limit: view.stats.gpuWattsLimit > 0 ? view.stats.gpuWattsLimit : 300
+                    key: "watts"
                 }
-                Chart { visible: view.stats.gpuTemperature >= 0; title: qsTr("TEMPERATURE"); note: view.format.number(view.stats.gpuTemperature, 0) + " °C"; tint: theme.colors.red || theme.accent; values: view.past("gpuTemperature") }
+                Chart { visible: view.stats.gpuTemperature >= 0; title: qsTr("TEMPERATURE"); note: view.format.number(view.stats.gpuTemperature, 0) + " °C"; tint: theme.colors.red || theme.accent; values: view.past("gpuTemperature"); unit: "temperature"; key: "gpuTemperature" }
             }
             RowLayout {
                 visible: view.stats.hasGpu === true
@@ -399,13 +416,14 @@ Item {
                                     Layout.preferredWidth: 1
                                     Layout.fillHeight: true
                                     Fact { name: flow.index === 0 ? qsTr("Read") : qsTr("Write"); value: view.format.rate(flow.index === 0 ? drive.info.read : drive.info.write) }
-                                    Graph {
+                                    Plot {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
-                                        Layout.preferredHeight: view.compact ? 40 : 64
-                                        dot: true
+                                        format: view.format
+                                        least: view.compact ? 40 : 70
+                                        unit: "rate"
+                                        key: flow.key
                                         values: view.past(flow.key)
-                                        maximum: view.peak(view.past(flow.key), 5242880)
                                         color: view.yellow
                                     }
                                 }
@@ -488,13 +506,14 @@ Item {
                                 Layout.preferredWidth: 1
                                 Layout.fillHeight: true
                                 Fact { name: way.index === 0 ? qsTr("Download") : qsTr("Upload"); value: view.format.rate(way.index === 0 ? link.info.down : link.info.up) }
-                                Graph {
+                                Plot {
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
-                                    Layout.preferredHeight: view.compact ? 44 : 64
-                                    dot: true
+                                    format: view.format
+                                    least: view.compact ? 60 : 80
+                                    unit: "rate"
+                                    key: way.key
                                     values: view.past(way.key)
-                                    maximum: view.peak(view.past(way.key), 1048576)
                                     color: view.cyan
                                 }
                                 Fact { name: qsTr("Since start-up"); value: view.format.bytes(way.index === 0 ? link.info.received : link.info.sent) }

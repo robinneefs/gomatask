@@ -8,13 +8,16 @@ Item {
     property real maximum: 100
     property color color: "white"
     property bool dot: false // marks the latest reading
-    readonly property int slots: 60
+    property int slots: 60
+    property bool guides: true
     readonly property real end: dot ? width - 5 : width
     function level(value) { return height - 1.5 - Math.min(1, value / Math.max(maximum, 0.000001)) * (height - 4) }
 
     // A curve through every sample that never swings past it, so a flat zero
     // stays flat and no peak is drawn higher than it was.
-    function curve(list, closed) {
+    function curve(all, closed) {
+        // Only what fits; older readings would be drawn off the side.
+        const list = all.length > slots ? all.slice(-slots) : all
         const n = list.length
         if (n < 2 || width <= 0 || height <= 0) return ""
         const step = end / (slots - 1)
@@ -41,7 +44,7 @@ Item {
 
     // Guides, so a graph that has only just started doesn't look broken.
     Repeater {
-        model: 3
+        model: graph.guides ? 3 : 0
         Rectangle {
             required property int index
             y: Math.round(graph.height * (index + 1) / 3) - 1

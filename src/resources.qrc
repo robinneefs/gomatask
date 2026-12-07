@@ -13,6 +13,9 @@
         <file alias="ToggleMark.qml">ToggleMark.qml</file>
         <file alias="WarningBanner.qml">WarningBanner.qml</file>
         <file alias="Panel.qml">Panel.qml</file>
+        <file alias="Value.qml">Value.qml</file>
+        <file alias="Chip.qml">Chip.qml</file>
+        <file alias="Plot.qml">Plot.qml</file>
         <file alias="Field.qml">Field.qml</file>
         <file alias="RunDialog.qml">RunDialog.qml</file>
         <file alias="FindDialog.qml">FindDialog.qml</file>

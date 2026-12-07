@@ -37,9 +37,9 @@ Rectangle {
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
-                Label {
+                Value {
                     Layout.fillWidth: true
-                    textFormat: Text.PlainText
+                    copy: pane.has ? String(pane.info.pid) : ""
                     text: pane.has ? "PID " + pane.info.pid + " · " + pane.info.user : ""
                     font.pixelSize: pane.small
                     opacity: 0.55
@@ -60,18 +60,22 @@ Rectangle {
         RowLayout {
             Layout.topMargin: pane.compact ? 2 : 6
             Label { text: qsTr("CPU, last 2 minutes"); font.pixelSize: pane.small; opacity: 0.55; Layout.fillWidth: true }
-            Label {
+            Value {
                 text: pane.has ? pane.format.percent(pane.info.history[pane.info.history.length - 1] || 0) : ""
                 font.pixelSize: pane.small
                 color: theme.accent
             }
         }
-        Graph {
+        // Follows the readings, so a quiet app still shows its shape.
+        Plot {
             Layout.fillWidth: true
-            Layout.preferredHeight: pane.compact ? 36 : 60
+            Layout.fillHeight: false
+            Layout.preferredHeight: pane.compact ? 44 : 64
+            format: pane.format
+            least: pane.compact ? 44 : 64
             values: pane.info.history || []
-            // A quiet app still shows its shape.
-            maximum: Math.max(5, Math.max(0, ...(pane.info.history || [])) * 1.2)
+            ceiling: 0
+            details: false
             color: theme.accent
         }
         // Cards, or compact, a plain table.
@@ -103,13 +107,13 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 3
                         Label { text: modelData.key; font.pixelSize: 10; opacity: 0.55 }
-                        Label { textFormat: Text.PlainText; text: modelData.value; font.pixelSize: 14 }
+                        Value { text: modelData.value; font.pixelSize: 14 }
                     }
                     RowLayout {
                         visible: pane.compact
                         anchors.fill: parent
                         Label { Layout.fillWidth: true; text: modelData.key; opacity: 0.55 }
-                        Label { textFormat: Text.PlainText; text: modelData.value }
+                        Value { text: modelData.value }
                     }
                 }
             }
@@ -150,7 +154,7 @@ Rectangle {
                         font.pixelSize: pane.compact ? 11 : 12
                         elide: Text.ElideRight
                     }
-                    Label { text: pane.format.percent(child.process.cpu || 0); font.pixelSize: pane.compact ? 11 : 12; opacity: 0.7 }
+                    Value { text: pane.format.percent(child.process.cpu || 0); font.pixelSize: pane.compact ? 11 : 12; opacity: 0.7 }
                     Label {
                         text: "✕"
                         opacity: pane.actionable && pane.info.children.length > 1 && hover.hovered ? 1 : 0

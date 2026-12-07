@@ -58,6 +58,7 @@ Item {
         property string key
         property real maximum: 100
         property string reading
+        property string suffix: "%"
         note: reading
         big: true
         fill: true
@@ -72,6 +73,7 @@ Item {
             to: view.record.to
             step: view.record.width
             maximum: panel.maximum
+            suffix: panel.suffix
             color: panel.tint
             marked: view.marked
             onPointed: time => view.hovered = time
@@ -158,19 +160,21 @@ Item {
                 Chart {
                     title: qsTr("CPU TEMPERATURE")
                     key: "cpuTemperature"
+                    suffix: "°"
                     tint: theme.colors.red || theme.accent
                     reading: view.shown ? view.format.number(view.shown.cpuTemperature, 0) + " °C" : ""
                 }
                 Chart {
                     title: qsTr("GPU TEMPERATURE")
                     key: "gpuTemperature"
+                    suffix: "°"
                     tint: theme.colors.yellow || theme.accent
                     reading: view.shown ? view.format.number(view.shown.gpuTemperature, 0) + " °C" : ""
                 }
                 RowLayout {
                     id: times
                     Layout.fillHeight: false
-                    Label { text: view.clock(view.record.from); font.pixelSize: 10; opacity: 0.5; Layout.fillWidth: true }
+                    Label { Layout.leftMargin: 38 + backend.pad; text: view.clock(view.record.from); font.pixelSize: 10; opacity: 0.5; Layout.fillWidth: true }
                     Label { text: view.clock(view.record.to); font.pixelSize: 10; opacity: 0.5 }
                 }
             }
@@ -196,8 +200,8 @@ Item {
                             readonly property var info: (view.shown && view.shown.apps[index]) || ({})
                             spacing: 8
                             Label { Layout.fillWidth: true; textFormat: Text.PlainText; text: app.info.name || ""; elide: Text.ElideRight }
-                            Label { text: view.format.percent(app.info.cpu || 0) }
-                            Label { Layout.preferredWidth: 62; horizontalAlignment: Text.AlignRight; text: view.format.bytes(app.info.memory || 0); opacity: 0.55 }
+                            Value { text: view.format.percent(app.info.cpu || 0) }
+                            Value { Layout.preferredWidth: 62; horizontalAlignment: Text.AlignRight; text: view.format.bytes(app.info.memory || 0); opacity: 0.55 }
                         }
                     }
                 }

@@ -49,7 +49,7 @@ Item {
         spacing: 8
         Label { Layout.preferredWidth: line.nameWidth; textFormat: Text.PlainText; text: line.name; opacity: 0.55; elide: Text.ElideRight }
         BlockMeter { Layout.fillWidth: true; share: line.share; color: line.color; heat: line.heat }
-        Label { Layout.preferredWidth: 58; horizontalAlignment: Text.AlignRight; text: line.value }
+        Value { Layout.preferredWidth: 58; horizontalAlignment: Text.AlignRight; text: line.value }
     }
 
     // A coloured word with its reading, above the mirrored graphs.
@@ -59,7 +59,7 @@ Item {
         property color color
         spacing: 6
         Label { text: parent.name; color: parent.color }
-        Label { text: view.format.rate(parent.bytes) }
+        Value { text: view.format.rate(parent.bytes) }
     }
 
     Flickable {
@@ -138,7 +138,7 @@ Item {
                                     color: view.blue
                                     heat: true
                                 }
-                                Label {
+                                Value {
                                     Layout.preferredWidth: 30
                                     horizontalAlignment: Text.AlignRight
                                     font.pixelSize: 10
@@ -370,13 +370,14 @@ Item {
                                     AppIcon { implicitWidth: 13; implicitHeight: 13; icon: app.info.icon || ""; name: app.info.name || "" }
                                     Label { Layout.fillWidth: true; textFormat: Text.PlainText; text: app.info.name || ""; elide: Text.ElideRight }
                                     BlockMeter { Layout.preferredWidth: 58; implicitHeight: 7; share: (app.info.value || 0) / leading.most; color: leading.ink }
-                                    Label {
+                                    Value {
+                                        z: 1
                                         Layout.preferredWidth: 52
                                         horizontalAlignment: Text.AlignRight
                                         text: view.by === "cpu" ? view.format.percent(app.info.value || 0) : view.format.bytes(app.info.value || 0)
                                     }
                                 }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: view.showApp(app.info.key) }
+                                MouseArea { anchors.fill: parent; z: -1; cursorShape: Qt.PointingHandCursor; onClicked: view.showApp(app.info.key) }
                             }
                         }
                         Item { Layout.fillHeight: true }

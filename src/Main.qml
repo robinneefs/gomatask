@@ -820,6 +820,38 @@ ApplicationWindow {
         }
     }
 
+    // A word that the click copied something.
+    Rectangle {
+        id: toast
+        objectName: "toast"
+        property string text
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 44
+        z: 100
+        visible: opacity > 0
+        opacity: 0
+        width: Math.min(said.implicitWidth + 28, parent.width - 40)
+        height: 30
+        radius: Math.min(6, theme.radius)
+        color: theme.colors.darker_background || theme.background
+        border.color: Qt.alpha(theme.accent, 0.5)
+        Label {
+            id: said
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, toast.width - 20)
+            elide: Text.ElideRight
+            textFormat: Text.PlainText
+            text: qsTr("Copied %1").arg(toast.text)
+        }
+        Behavior on opacity { NumberAnimation { duration: 150 } }
+        Timer { id: fade; interval: 1400; onTriggered: toast.opacity = 0 }
+        Connections {
+            target: backend
+            function onCopied(text) { toast.text = text; toast.opacity = 1; fade.restart() }
+        }
+    }
+
     Dialog {
         id: confirm
         objectName: "confirm"

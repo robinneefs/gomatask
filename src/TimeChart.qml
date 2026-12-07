@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Shapes
 
 // One reading over a stretch of time, with gaps where nothing was recorded.
@@ -10,12 +11,14 @@ Item {
     property real to: 1
     property real step: 60 // seconds between neighbouring points
     property real maximum: 100
+    property string suffix: "%"
+    readonly property int gutter: 38
     property color color: "white"
     property real marked: -1 // the time under the pointer, or chosen
     signal pointed(real time)
     signal chosen(real time)
 
-    function xOf(time) { return width * (time - from) / Math.max(1, to - from) }
+    function xOf(time) { return gutter + (width - gutter) * (time - from) / Math.max(1, to - from) }
 
     function path(closed) {
         if (width <= 0 || height <= 0) return ""
@@ -46,12 +49,25 @@ Item {
 
     Repeater {
         model: 3
-        Rectangle {
+        Item {
             required property int index
-            y: Math.round(chart.height * (index + 1) / 3) - 1
+            readonly property real share: index / 2
+            y: Math.round(chart.height - 1 - share * (chart.height - 3))
             width: chart.width
-            height: 1
-            color: Qt.alpha(theme.foreground, index === 2 ? 0.09 : 0.045)
+            Rectangle {
+                x: chart.gutter
+                width: parent.width - x
+                height: 1
+                color: Qt.alpha(theme.foreground, parent.index === 0 ? 0.14 : 0.07)
+            }
+            Label {
+                width: chart.gutter - 6
+                horizontalAlignment: Text.AlignRight
+                y: parent.index === 2 ? -3 : parent.index === 0 ? -height + 3 : -height / 2
+                text: parent.index === 0 ? "0" : Math.round(chart.maximum * parent.share) + chart.suffix
+                font.pixelSize: 9
+                opacity: 0.5
+            }
         }
     }
     Shape {
@@ -80,7 +96,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
-        function time(x) { return chart.from + (chart.to - chart.from) * x / chart.width }
+        function time(x) { return chart.from + (chart.to - chart.from) * Math.max(0, x - chart.gutter) / Math.max(1, chart.width - chart.gutter) }
         onPositionChanged: mouse => chart.pointed(time(mouse.x))
         onExited: chart.pointed(-1)
         onClicked: mouse => chart.chosen(time(mouse.x))

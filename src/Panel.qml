@@ -69,8 +69,7 @@ Rectangle {
             opacity: 0.7
             elide: Text.ElideRight
         }
-        Label {
-            textFormat: Text.PlainText
+        Value {
             text: panel.note
             font.pixelSize: panel.big ? 14 : 11
             font.weight: panel.big ? Font.DemiBold : Font.Normal

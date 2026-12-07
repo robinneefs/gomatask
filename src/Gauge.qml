@@ -60,9 +60,8 @@ Column {
                 }
             }
         }
-        Label {
+        Value {
             anchors.centerIn: parent
-            textFormat: Text.PlainText
             text: dial.reading
             font.pixelSize: 13
             font.weight: Font.DemiBold

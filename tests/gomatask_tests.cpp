@@ -1,6 +1,7 @@
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
+#include <QClipboard>
 #include <QTcpServer>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -292,6 +293,27 @@ private slots:
         backend.setHidden(false);
         backend.refresh();
         QTRY_VERIFY(updates.size() > told);
+    }
+
+    void remembersGraphChoicesAndCopies() {
+        QTemporaryDir dir;
+        Backend::Options options = offline();
+        options.settings = dir.filePath("settings.ini");
+        {
+            Backend backend(options);
+            QCOMPARE(backend.span(), 60);
+            QCOMPARE(backend.chartScale("down eth0", 100), 100.0);
+            backend.setChartScale("down eth0", 0);
+            backend.setSpan(150);
+            backend.setSpan(7); // not one of the choices
+            QSignalSpy copies(&backend, &Backend::copied);
+            backend.copy("12.5 GB");
+            QCOMPARE(copies.size(), 1);
+            QCOMPARE(QGuiApplication::clipboard()->text(), QString("12.5 GB"));
+        }
+        Backend again(options);
+        QCOMPARE(again.span(), 150);
+        QCOMPARE(again.chartScale("down eth0", 100), 0.0);
     }
 
     void findsWhoHoldsAPortOrAFile() {
@@ -1014,6 +1036,9 @@ private slots:
         click("tab-overview");
         QCOMPARE(window->property("view").toString(), QString("overview"));
         click("tab-memory");
+        // The graphs on a hardware tab say their scale and can change it.
+        window->setProperty("view", "memory");
+        QTRY_VERIFY(item(window->contentItem(), "scaleChip") && item(window->contentItem(), "scaleChip")->isVisible());
         // Pause is offered only where it changes something.
         auto *pause = item(window->contentItem(), "pauseButton");
         QVERIFY(pause && (pause->isVisible() || backend.paused()));

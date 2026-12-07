@@ -54,6 +54,8 @@ Rectangle {
         maximum: tile.maximum
         color: tile.tint
         dot: true
+        // Only the shape matters here.
+        guides: false
     }
 
     // Says which tab is open, also to someone who can't tell the colors apart.

@@ -31,6 +31,8 @@ class Backend : public QObject {
     Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged)
     // Nobody can see the window: only what the graphs need is read.
     Q_PROPERTY(bool hidden READ hidden WRITE setHidden NOTIFY hiddenChanged)
+    // How many readings the graphs show: 30, 60 or 150, two seconds apart.
+    Q_PROPERTY(int span READ span WRITE setSpan NOTIFY spanChanged)
     Q_PROPERTY(bool holdOrder READ holdOrder WRITE setHoldOrder NOTIFY holdOrderChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(bool compact READ compact WRITE setCompact NOTIFY compactChanged)
@@ -77,6 +79,12 @@ public:
     bool descending() const { return m_descending; }
     bool paused() const { return m_paused; }
     bool hidden() const { return m_hidden; }
+    int span() const { return m_span; }
+    void setSpan(int span);
+    // A graph's chosen top, remembered by name; 0 follows the readings.
+    Q_INVOKABLE double chartScale(const QString &key, double fallback) const;
+    Q_INVOKABLE void setChartScale(const QString &key, double value);
+    Q_INVOKABLE void copy(const QString &text);
     void setHidden(bool hidden);
     bool holdOrder() const { return m_holdOrder; }
     QString error() const { return m_error; }
@@ -145,6 +153,8 @@ signals:
     void viewChanged();
     void pausedChanged();
     void hiddenChanged();
+    void spanChanged();
+    void copied(const QString &text);
     void holdOrderChanged();
     void errorChanged();
     void compactChanged();
@@ -215,6 +225,9 @@ private:
     bool m_descending = true;
     bool m_paused = false;
     bool m_hidden = false;
+    int m_span = 60;
+    int m_readings = 0; // the first has no rates yet
+    QHash<QString, double> m_scales;
     Sampler m_idle;          // its own counters, so the full readings aren't upset
     Hardware m_idleHardware;
     QElapsedTimer m_idleSince;

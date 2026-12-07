@@ -10,7 +10,8 @@ Canvas {
     property color color: "white"
     property color belowColor: color
     property bool heat: false // dots turn yellow, then red, as they climb
-    readonly property int slots: 60
+    readonly property int slots: backend.span
+    onSlotsChanged: requestPaint()
     readonly property int pitch: 5
     readonly property color empty: Qt.alpha(theme.foreground, 0.07)
     readonly property color warm: theme.colors.yellow || color

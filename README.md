@@ -32,6 +32,10 @@ omarchy plugin remove ggenie.gomatask
 
 The cards along the top are tabs. **Processes** is the list; **CPU**, **Memory**, **GPU**, **Disk** and **Network** each show that part in detail: every CPU thread, where memory is, the graphics card, each drive and each network link. `Ctrl+1` to `Ctrl+6` or `Ctrl+PgUp`/`PgDn` switch between them, and `Esc` returns to the processes.
 
+## Reading the graphs
+
+The lines on each graph are labelled. Hover to read any moment, and the low, average and peak are underneath. The two choices beside them set the **height** (a fixed top, or Auto to follow the readings; remembered for each graph) and the **time shown** (1, 2 or 5 minutes, for all of them). Click any value, on a graph or beside it, to copy it. The process list and the tab cards are left alone, since a click there selects.
+
 ## Tools
 
 - **Priority:** set an app to Low, Normal or High in the details pane or its right-click menu. Lowering is free; raising it again asks for your password.
