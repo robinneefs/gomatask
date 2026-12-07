@@ -89,8 +89,7 @@ QVector<Usage> usage(const QVector<Proc> &processes, const AppInfo &apps) {
         Usage app;
         app.key = QString::number(root.pid) + ':' + QString::number(root.started);
         app.process = root.name;
-        const QString name = apps.find(root.name).name;
-        app.name = name.isEmpty() ? root.name : name;
+        app.name = apps.title(root.name);
         for (int i : g.members) {
             app.cpu += processes[i].cpu;
             app.memory += processes[i].memory;

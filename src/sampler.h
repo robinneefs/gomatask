@@ -19,6 +19,7 @@ struct Proc {
     QString name;
     QString exe;
     QString command;
+    QString script; // what an interpreter is running, when that is a file
     double cpu = 0;    // percent of the whole machine
     qint64 memory = 0; // resident and not shared, bytes
     double disk = -1;  // bytes per second; -1 when this user may not read it

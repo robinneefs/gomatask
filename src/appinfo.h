@@ -16,6 +16,9 @@ public:
 
     explicit AppInfo(const QStringList &directories = {});
     Entry find(const QString &key) const;
+    // What to call a program: its desktop entry's name, a plain description of
+    // a few that have none, or else its own name.
+    QString title(const QString &process) const;
 
 private:
     QHash<QString, Entry> m_ids;

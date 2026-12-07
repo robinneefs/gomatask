@@ -113,6 +113,11 @@ Menu {
     }
     Divider {}
     Entry {
+        enabled: (root.info.location || "") !== ""
+        text: qsTr("Open file location")
+        onTriggered: backend.openLocation(root.info.location)
+    }
+    Entry {
         text: qsTr("Copy PID")
         onTriggered: clipboard.put(String(root.info.pid))
     }

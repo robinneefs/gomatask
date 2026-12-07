@@ -9,6 +9,7 @@ struct Row {
     QString name;
     QString icon;
     QString command;
+    QString location; // the program or script's file
     int pid = 0;
     uint uid = 0;
     QString user;

@@ -30,6 +30,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool holdOrder READ holdOrder WRITE setHoldOrder NOTIFY holdOrderChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(bool compact READ compact WRITE setCompact NOTIFY compactChanged)
+    Q_PROPERTY(QString tab READ tab WRITE setTab NOTIFY tabChanged)
     Q_PROPERTY(QVariantList hogs READ hogs NOTIFY hogsChanged)
     Q_PROPERTY(QVariantMap limits READ limits NOTIFY limitsChanged)
 
@@ -64,6 +65,10 @@ public:
     bool holdOrder() const { return m_holdOrder; }
     QString error() const { return m_error; }
     bool compact() const { return m_compact; }
+    QString tab() const { return m_tab; }
+    void setTab(const QString &tab);
+    // Shows the folder a program is in.
+    Q_INVOKABLE void openLocation(const QString &path);
     void setCompact(bool compact);
     QVariantList hogs() const { return m_hogs; }
     QVariantMap limits() const;
@@ -105,6 +110,7 @@ signals:
     void holdOrderChanged();
     void errorChanged();
     void compactChanged();
+    void tabChanged();
     void hogsChanged();
     void limitsChanged();
     void revealed(); // an app asked for by reveal() is now selected
@@ -117,6 +123,7 @@ private:
     void setLimits(const warnings::Limits &limits);
     void watchForHogs();
     void readHardware();
+    void remember(const QString &key, const QVariant &value);
     const Row *selectedRow() const;
 
     Options m_options;
@@ -154,6 +161,7 @@ private:
     bool m_holdOrder = false;
     QString m_error;
     bool m_compact = true;
+    QString m_tab; // "" for the processes
     warnings::Limits m_limits;
     warnings::Tracker m_tracker;
     QElapsedTimer m_tracked;

@@ -24,7 +24,8 @@ ApplicationWindow {
     readonly property color line: Qt.alpha(theme.foreground, 0.09)
     readonly property bool compact: backend.compact
     // The open tab: "" for the processes, or the part of the machine.
-    property string view: ""
+    property string view: backend.tab
+    onViewChanged: backend.tab = view
     readonly property bool listing: view === ""
     readonly property var tabs: ["", "cpu", "memory", "gpu", "disk", "network"]
     function openView(name) {

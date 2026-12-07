@@ -352,6 +352,30 @@ private slots:
         QCOMPARE(warnings::Limits::load(options.settings).ignored, QStringList{"beta-gt"});
     }
 
+    void remembersWhereYouWere() {
+        QTemporaryDir dir;
+        Backend::Options options = offline();
+        options.settings = dir.filePath("settings.ini");
+        {
+            Backend backend(options);
+            backend.setTab("gpu");
+            backend.setView("apps");
+            backend.sortBy("memory");
+            backend.sortBy("memory");
+        }
+        Backend again(options);
+        QCOMPARE(again.tab(), QString("gpu"));
+        QCOMPARE(again.view(), QString("apps"));
+        QCOMPARE(again.sortKey(), QString("memory"));
+        QVERIFY(!again.descending());
+    }
+
+    void namesWhatItCan() {
+        const AppInfo apps({QStringLiteral("/nowhere")});
+        QCOMPARE(apps.title("owe-render"), QString("Wallpaper engine"));
+        QCOMPARE(apps.title("something"), QString("something"));
+    }
+
     void remembersTheCompactLayout() {
         QTemporaryDir dir;
         Backend::Options options = offline();

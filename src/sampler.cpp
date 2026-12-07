@@ -31,6 +31,27 @@ bool interpreter(const QString &name) {
         || name == "ruby" || name.startsWith("python") || name.startsWith("node-");
 }
 
+// "index.js" says nothing; the package or folder it sits in does.
+QString scriptName(const QString &path) {
+    const QString file = baseName(path);
+    static const QStringList vague{"index", "main", "cli", "server", "app", "run", "__main__", "start", "worker"};
+    if (!vague.contains(file.section('.', 0, 0)))
+        return file;
+    QStringList folders = path.split('/', Qt::SkipEmptyParts);
+    folders.removeLast();
+    const qsizetype modules = folders.lastIndexOf("node_modules");
+    if (modules >= 0 && modules + 1 < folders.size()) {
+        QString package = folders[modules + 1];
+        if (package.startsWith('@') && modules + 2 < folders.size())
+            package += '/' + folders[modules + 2];
+        return package + " (" + file + ')';
+    }
+    static const QStringList plain{"src", "dist", "bin", "lib", "build", "out", "."};
+    while (!folders.isEmpty() && plain.contains(folders.last()))
+        folders.removeLast();
+    return folders.isEmpty() ? file : folders.last() + '/' + file;
+}
+
 } // namespace
 
 Sampler::Sampler(const QString &proc, const QString &sys) : m_proc(proc), m_sys(sys), m_hardware(proc, sys) {}
@@ -113,8 +134,10 @@ Snapshot Sampler::sample(double seconds, bool processes) {
                     continue;
                 }
                 const QString script = baseName(arguments[i]);
-                if (!script.isEmpty() && script != "." && !script.contains(' '))
-                    p.name = script;
+                if (!script.isEmpty() && script != "." && !script.contains(' ')) {
+                    p.name = scriptName(arguments[i]);
+                    p.script = arguments[i];
+                }
                 break;
             }
         }

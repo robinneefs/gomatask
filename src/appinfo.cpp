@@ -63,6 +63,36 @@ AppInfo::Entry AppInfo::find(const QString &key) const {
     return id != m_ids.constEnd() ? *id : m_programs.value(lower);
 }
 
+QString AppInfo::title(const QString &process) const {
+    // Parts of the desktop whose program names say little.
+    static const QHash<QString, QString> known{
+        {"quickshell", "Omarchy Shell"},
+        {"Hyprland", "Hyprland (window manager)"},
+        {"owe-render", "Wallpaper engine"},
+        {"owed", "Wallpaper service"},
+        {"pipewire", "PipeWire (audio)"},
+        {"pipewire-pulse", "PipeWire PulseAudio"},
+        {"wireplumber", "WirePlumber (audio)"},
+        {"Xwayland", "Xwayland (X11 apps)"},
+        {"dbus-broker", "D-Bus (messaging)"},
+        {"dbus-broker-launch", "D-Bus launcher"},
+        {"systemd", "systemd"},
+        {"fcitx5", "Fcitx (input method)"},
+        {"tailscaled", "Tailscale"},
+        {"NetworkManager", "NetworkManager"},
+        {"bluetoothd", "Bluetooth"},
+        {"wl-paste", "Clipboard watcher"},
+        {"hypridle", "Idle timer"},
+        {"xdg-desktop-portal", "Desktop portal"},
+        {"xdg-desktop-portal-gtk", "Desktop portal (GTK)"},
+        {"xdg-desktop-portal-hyprland", "Desktop portal (Hyprland)"}};
+    const auto found = known.constFind(process);
+    if (found != known.constEnd())
+        return *found;
+    const QString name = find(process).name;
+    return name.isEmpty() ? process : name;
+}
+
 QPixmap IconProvider::requestPixmap(const QString &id, QSize *size, const QSize &requested) {
     const QSize wanted = requested.isValid() ? requested : QSize(32, 32);
     const QIcon icon = id.startsWith('/') ? QIcon(id) : QIcon::fromTheme(id);

@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -45,8 +46,14 @@ QString userName(uint uid) {
 Backend::Backend(const Options &options, QObject *parent)
     : QObject(parent), m_options(options), m_sampler(options.proc, options.sys) {
     m_pool.setMaxThreadCount(1);
-    if (!m_options.settings.isEmpty())
-        m_compact = QSettings(m_options.settings, QSettings::IniFormat).value("compact", m_compact).toBool();
+    if (!m_options.settings.isEmpty()) {
+        const QSettings saved(m_options.settings, QSettings::IniFormat);
+        m_compact = saved.value("compact", m_compact).toBool();
+        m_tab = saved.value("tab").toString();
+        m_view = saved.value("show", m_view).toString();
+        m_sortKey = saved.value("sort", m_sortKey).toString();
+        m_descending = saved.value("descending", m_descending).toBool();
+    }
     m_limits = warnings::Limits::load(m_options.settings);
 
     connect(&m_gpuQuery, &QProcess::finished, this, [this] {
@@ -227,8 +234,10 @@ void Backend::rebuild() {
         AppInfo::Entry entry = m_apps.find(root.name);
         if (entry.name.isEmpty() && row.app)
             entry = m_apps.find(windowClass);
-        row.name = entry.name.isEmpty() ? root.name : entry.name;
+        row.name = entry.name.isEmpty() ? m_apps.title(root.name) : entry.name;
         row.icon = entry.icon;
+        // Where the thing being run is: a script before its interpreter.
+        row.location = root.script.startsWith('/') ? root.script : root.exe;
 
         QVariantList history = m_cpuHistory.value(row.id);
         push(history, row.cpu);
@@ -338,7 +347,7 @@ QVariantMap Backend::selected() const {
             {"running", std::max(0.0, m_snapshot.totals.uptime - row->started / ticks)},
             {"memory", double(row->memory)}, {"vram", double(row->vram)}, {"suspended", row->suspended},
             {"own", row->uid == getuid()}, {"self", row->pid == QCoreApplication::applicationPid()},
-            {"history", m_cpuHistory.value(row->id)}, {"children", children}};
+            {"history", m_cpuHistory.value(row->id)}, {"children", children}, {"location", row->location}};
 }
 
 QVariantMap Backend::target(int pid) const {
@@ -432,6 +441,7 @@ void Backend::setView(const QString &view) {
     if (view == m_view)
         return;
     m_view = view;
+    remember("show", view);
     show();
     emit viewChanged();
 }
@@ -443,6 +453,8 @@ void Backend::sortBy(const QString &key) {
         m_sortKey = key;
         m_descending = key != "name" && key != "user" && key != "pid";
     }
+    remember("sort", m_sortKey);
+    remember("descending", m_descending);
     // Asking for an order overrides holding the old one.
     const bool hold = m_holdOrder;
     m_holdOrder = false;
@@ -612,9 +624,29 @@ void Backend::setCompact(bool compact) {
     if (compact == m_compact)
         return;
     m_compact = compact;
-    if (!m_options.settings.isEmpty())
-        QSettings(m_options.settings, QSettings::IniFormat).setValue("compact", compact);
+    remember("compact", compact);
     emit compactChanged();
+}
+
+void Backend::remember(const QString &key, const QVariant &value) {
+    if (!m_options.settings.isEmpty())
+        QSettings(m_options.settings, QSettings::IniFormat).setValue(key, value);
+}
+
+void Backend::setTab(const QString &tab) {
+    if (tab == m_tab)
+        return;
+    m_tab = tab;
+    remember("tab", tab);
+    emit tabChanged();
+}
+
+void Backend::openLocation(const QString &path) {
+    const QFileInfo info(path);
+    if (info.exists())
+        QProcess::startDetached("xdg-open", {info.isDir() ? path : info.absolutePath()});
+    else
+        setError(tr("That file is no longer there."));
 }
 
 void Backend::setError(const QString &error) {
