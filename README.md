@@ -1,3 +1,5 @@
+<img src="share/gomatask.svg" width="96" alt="">
+
 # GomaTask
 
 A task manager for Omarchy, built to find what is slowing the machine down and stop it. CPU, memory, GPU, disk and network graphs sit above a list of apps, each with its helper processes grouped under it. It follows the Omarchy theme.
