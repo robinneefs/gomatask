@@ -59,7 +59,7 @@ ApplicationWindow {
     readonly property int rowHeight: compact ? 22 : 36
     readonly property int controlHeight: compact ? 26 : 36
     readonly property int gap: compact ? 8 : 12
-    readonly property int inset: compact ? 12 : 18
+    readonly property int inset: backend.pad
     readonly property int pidWidth: compact && listWidth >= 640 ? 58 : 0
     readonly property int userWidth: compact && listWidth >= 900 ? 66 : 0
     readonly property int threadsWidth: compact && listWidth >= 780 ? 56 : 0
@@ -187,8 +187,8 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: false
-                Layout.margins: win.compact ? 8 : 12
-                spacing: win.compact ? 6 : 8
+                Layout.margins: backend.pad
+                spacing: backend.pad
 
                 Tile {
                     objectName: "tab-processes"
@@ -266,9 +266,9 @@ ApplicationWindow {
                     Layout.maximumWidth: Layout.preferredWidth
                     // As tall as a card; left to itself it takes the window.
                     Layout.fillHeight: false
-                    Layout.preferredHeight: win.compact ? 54 : 116
+                    Layout.preferredHeight: win.compact ? 56 : 132
                     Layout.maximumHeight: Layout.preferredHeight
-                    spacing: 2
+                    spacing: 4
                     Repeater {
                         model: [
                             { key: "history", label: qsTr("History") },
@@ -282,6 +282,7 @@ ApplicationWindow {
                             Layout.fillHeight: true
                             implicitHeight: win.compact ? 16 : 30
                             small: win.compact
+                            centered: true
                             text: modelData.label
                             checked: win.view === modelData.key
                             onClicked: win.openView(modelData.key)
@@ -293,10 +294,10 @@ ApplicationWindow {
             // What belongs to the open tab, with pause and settings on all of them.
             RowLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: win.compact ? 8 : 12
-                Layout.rightMargin: win.compact ? 8 : 12
-                Layout.bottomMargin: win.compact ? 8 : 12
-                spacing: win.compact ? 6 : 8
+                Layout.leftMargin: backend.pad
+                Layout.rightMargin: backend.pad
+                Layout.bottomMargin: backend.pad
+                spacing: 8
 
                 // A hardware tab says what it is looking at.
                 Label {
@@ -402,9 +403,9 @@ ApplicationWindow {
             WarningBanner {
                 objectName: "banner"
                 Layout.fillWidth: true
-                Layout.leftMargin: win.compact ? 8 : 12
-                Layout.rightMargin: win.compact ? 8 : 12
-                Layout.bottomMargin: win.compact ? 8 : 12
+                Layout.leftMargin: backend.pad
+                Layout.rightMargin: backend.pad
+                Layout.bottomMargin: backend.pad
                 format: fmt
                 onShow: key => { win.view = ""; backend.reveal(key); list.reveal() }
                 onEnd: key => {
@@ -466,7 +467,7 @@ ApplicationWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.leftMargin: win.inset
-                        Layout.rightMargin: win.inset + 4
+                        Layout.rightMargin: win.inset
                         Layout.preferredHeight: win.compact ? 22 : 32
                         Layout.maximumHeight: win.compact ? 22 : 32
                         spacing: win.gap
@@ -546,7 +547,7 @@ ApplicationWindow {
                                 anchors.fill: parent
                                 // Compact rows run edge to edge and are striped.
                                 anchors.leftMargin: win.compact ? 0 : 6
-                                anchors.rightMargin: win.compact ? 0 : 10
+                                anchors.rightMargin: win.compact ? 0 : 6
                                 anchors.topMargin: win.compact ? 0 : 1
                                 anchors.bottomMargin: win.compact ? 0 : 1
                                 radius: win.compact ? 0 : Math.min(5, theme.radius)
@@ -565,7 +566,7 @@ ApplicationWindow {
                             RowLayout {
                                 anchors.fill: parent
                                 anchors.leftMargin: win.inset
-                                anchors.rightMargin: win.inset + 4
+                                anchors.rightMargin: win.inset
                                 spacing: win.gap
 
                                 RowLayout {
@@ -692,10 +693,10 @@ ApplicationWindow {
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: win.line }
             RowLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: 18
-                Layout.rightMargin: 14
-                Layout.preferredHeight: win.compact ? 22 : 28
-                Layout.maximumHeight: win.compact ? 22 : 28
+                Layout.leftMargin: backend.pad
+                Layout.rightMargin: backend.pad
+                Layout.preferredHeight: win.compact ? 26 : 32
+                Layout.maximumHeight: win.compact ? 26 : 32
                 spacing: 18
 
                 Label {
@@ -737,6 +738,8 @@ ApplicationWindow {
         modal: true
         focus: true
         padding: 24
+        topPadding: 24
+        bottomPadding: 24
         Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, theme.light ? 0.25 : 0.55) }
         background: Rectangle {
             color: theme.background
@@ -836,6 +839,8 @@ ApplicationWindow {
         modal: true
         focus: true
         padding: 24
+        topPadding: 24
+        bottomPadding: 24
         Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, theme.light ? 0.25 : 0.55) }
         background: Rectangle {
             color: theme.background

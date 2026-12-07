@@ -20,7 +20,7 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: pane.compact ? 10 : 18
+        anchors.margins: backend.pad
         spacing: pane.compact ? 4 : 8
         visible: pane.has
 

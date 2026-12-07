@@ -19,16 +19,19 @@ Rectangle {
     signal clicked()
 
     readonly property bool compact: backend.compact
-    readonly property int edge: compact ? 8 : 13
+    readonly property int edge: backend.pad
     // Too little room beside the name: the number goes under it instead.
     readonly property bool narrow: compact && width < 168
 
     Layout.fillWidth: true
     Layout.preferredWidth: 1
-    implicitHeight: compact ? 54 : 116
-    radius: theme.radius
-    color: current ? Qt.tint(theme.background, Qt.alpha(tint, 0.13))
-                   : theme.colors.dark_background || Qt.darker(theme.background, 1.2)
+    implicitHeight: compact ? 56 : 132
+    radius: Math.min(8, theme.radius)
+    readonly property color base: theme.colors.dark_background || Qt.darker(theme.background, 1.2)
+    gradient: Gradient {
+        GradientStop { position: 0; color: Qt.tint(tile.base, Qt.alpha(tile.tint, tile.current ? 0.24 : 0.07)) }
+        GradientStop { position: 1; color: Qt.tint(tile.base, Qt.alpha(tile.tint, tile.current ? 0.08 : 0)) }
+    }
     border.color: current ? Qt.alpha(tint, 0.75) : Qt.alpha(theme.foreground, hover.hovered ? 0.22 : 0.07)
     opacity: current || hover.hovered ? 1 : 0.82
     activeFocusOnTab: false
@@ -43,13 +46,14 @@ Rectangle {
         visible: tile.graph && !tile.narrow
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: 1
-        anchors.bottomMargin: tile.current ? 3 : 1
-        width: tile.compact ? parent.width * 0.42 : parent.width - 2
-        height: tile.compact ? parent.height - 10 : parent.height - 86
+        anchors.rightMargin: tile.compact ? tile.edge - 4 : tile.edge - 5
+        anchors.bottomMargin: tile.edge
+        width: tile.compact ? parent.width * 0.38 : parent.width - tile.edge * 2 + 5
+        height: tile.compact ? parent.height - tile.edge * 2 : parent.height - 82 - tile.edge
         values: tile.values
         maximum: tile.maximum
         color: tile.tint
+        dot: true
     }
 
     // Says which tab is open, also to someone who can't tell the colors apart.
@@ -64,10 +68,9 @@ Rectangle {
 
     ColumnLayout {
         anchors.left: parent.left
-        anchors.top: parent.top
         anchors.leftMargin: tile.edge
-        anchors.topMargin: tile.compact ? 5 : 11
-        width: (tile.compact && tile.graph && !tile.narrow ? parent.width * 0.58 : parent.width) - tile.edge - 4
+        y: tile.compact ? Math.round((tile.height - height) / 2) : tile.edge
+        width: (tile.compact && tile.graph && !tile.narrow ? parent.width * 0.62 : parent.width) - tile.edge - 4
         spacing: 0
 
         RowLayout {

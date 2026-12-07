@@ -10,6 +10,8 @@ Dialog {
     modal: true
     focus: true
     padding: 24
+    topPadding: 24
+    bottomPadding: 24
     Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, theme.light ? 0.25 : 0.55) }
     background: Rectangle {
         color: theme.background
@@ -67,13 +69,10 @@ Dialog {
         Label { text: qsTr("Settings"); font.pixelSize: 17 }
 
         Card {
-            implicitHeight: 62
+            implicitHeight: 64
             SwitchRow {
                 anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
-                anchors.topMargin: 11
-                anchors.bottomMargin: 11
+                anchors.margins: 12
                 title: qsTr("Compact layout")
                 detail: qsTr("Smaller rows and more columns")
                 checked: backend.compact
@@ -82,15 +81,13 @@ Dialog {
         }
 
         Card {
-            implicitHeight: warnings.implicitHeight + 22
+            implicitHeight: warnings.implicitHeight + 24
             ColumnLayout {
                 id: warnings
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.margins: 11
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
+                anchors.margins: 12
                 spacing: 6
 
                 SwitchRow {
@@ -160,15 +157,13 @@ Dialog {
         }
 
         Card {
-            implicitHeight: records.implicitHeight + 22
+            implicitHeight: records.implicitHeight + 24
             RowLayout {
                 id: records
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.margins: 11
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
+                anchors.margins: 12
                 spacing: 10
                 SwitchRow {
                     title: qsTr("Record history")

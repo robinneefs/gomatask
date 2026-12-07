@@ -21,8 +21,8 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 14
-        anchors.rightMargin: 8
+        anchors.leftMargin: backend.pad
+        anchors.rightMargin: 5
         spacing: 8
 
         Label { text: ""; color: banner.red }

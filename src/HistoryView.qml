@@ -14,7 +14,7 @@ Item {
     property real picked: -1
 
     readonly property var points: record.points || []
-    readonly property int gap: backend.compact ? 8 : 12
+    readonly property int gap: backend.pad
     readonly property real marked: hovered >= 0 ? hovered : picked
     // The point nearest the pointer or the picked time, else the latest.
     readonly property var shown: {
@@ -59,9 +59,13 @@ Item {
         property real maximum: 100
         property string reading
         note: reading
+        big: true
+        fill: true
+        Layout.fillHeight: true
         TimeChart {
             Layout.fillWidth: true
-            Layout.preferredHeight: backend.compact ? 54 : 80
+            Layout.fillHeight: true
+            Layout.preferredHeight: backend.compact ? 48 : 80
             points: view.points
             key: panel.key
             from: view.record.from
@@ -115,8 +119,7 @@ Item {
         anchors.right: parent.right
         anchors.top: ranges.bottom
         anchors.bottom: parent.bottom
-        anchors.topMargin: view.gap
-        contentHeight: page.implicitHeight + view.gap
+        contentHeight: page.height + view.gap * 2
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         ScrollBar.vertical: ThinScrollBar {}
@@ -124,12 +127,14 @@ Item {
         RowLayout {
             id: page
             x: view.gap
+            y: view.gap
             width: flick.width - view.gap * 2
+            height: Math.max(implicitHeight, flick.height - view.gap * 2)
             spacing: view.gap
 
             ColumnLayout {
                 Layout.fillWidth: true
-                Layout.alignment: Qt.AlignTop
+                Layout.fillHeight: true
                 spacing: view.gap
 
                 Chart {
@@ -163,6 +168,8 @@ Item {
                     reading: view.shown ? view.format.number(view.shown.gpuTemperature, 0) + " °C" : ""
                 }
                 RowLayout {
+                    id: times
+                    Layout.fillHeight: false
                     Label { text: view.clock(view.record.from); font.pixelSize: 10; opacity: 0.5; Layout.fillWidth: true }
                     Label { text: view.clock(view.record.to); font.pixelSize: 10; opacity: 0.5 }
                 }
@@ -171,11 +178,14 @@ Item {
             ColumnLayout {
                 Layout.preferredWidth: 290
                 Layout.maximumWidth: 290
-                Layout.alignment: Qt.AlignTop
+                Layout.fillHeight: true
+                // Ends level with the last chart, above the times.
+                Layout.bottomMargin: times.height + view.gap
                 spacing: view.gap
 
                 Panel {
                     objectName: "moment"
+                    words: true
                     title: view.shown ? qsTr("AT %1").arg(view.clock(view.shown.time)) : ""
                     note: view.marked < 0 ? qsTr("latest") : ""
                     Repeater {
@@ -193,6 +203,7 @@ Item {
                 }
                 Panel {
                     visible: view.peaks.length > 0
+                    Layout.fillHeight: view.sessions.length === 0
                     title: qsTr("BUSIEST MOMENTS")
                     Repeater {
                         model: view.peaks.length
@@ -211,7 +222,9 @@ Item {
                 }
                 Panel {
                     visible: view.sessions.length > 0
+                    words: true
                     title: qsTr("GAME SESSIONS")
+                    Layout.fillHeight: true
                     tint: theme.colors.green || theme.accent
                     Repeater {
                         model: Math.min(5, view.sessions.length)

@@ -13,7 +13,7 @@ Item {
     readonly property var stats: backend.stats
     readonly property var history: backend.history
     readonly property bool compact: backend.compact
-    readonly property int gap: compact ? 8 : 12
+    readonly property int gap: backend.pad
     readonly property color blue: theme.colors.blue || theme.accent
     readonly property color magenta: theme.colors.magenta || theme.accent
     readonly property color green: theme.colors.green || theme.accent
@@ -27,7 +27,10 @@ Item {
     component Fact: RowLayout {
         property string name
         property string value
+        property color mark: "transparent" // ties the line to a part of a bar
         Layout.fillWidth: true
+        spacing: 8
+        Rectangle { visible: parent.mark.a > 0; implicitWidth: 7; implicitHeight: 7; radius: 2; color: parent.mark }
         Label { Layout.fillWidth: true; text: parent.name; opacity: 0.55; elide: Text.ElideRight }
         Label { textFormat: Text.PlainText; text: parent.value }
     }
@@ -37,11 +40,16 @@ Item {
         id: chart
         property var values: []
         property real maximum: 100
-        property int plot: view.compact ? 70 : 110
+        property int plot: view.compact ? 80 : 110
         Layout.preferredWidth: 1
+        Layout.fillHeight: true
+        fill: true
+        big: true
         Graph {
             Layout.fillWidth: true
+            Layout.fillHeight: true
             Layout.preferredHeight: chart.plot
+            dot: true
             values: chart.values
             maximum: chart.maximum
             color: chart.tint
@@ -53,6 +61,7 @@ Item {
         id: leaders
         property var apps: []
         property bool bytes: true
+        readonly property real most: Math.max(1, ...apps.map(app => app.value || 0))
         Repeater {
             model: leaders.apps.length
             Item {
@@ -60,20 +69,39 @@ Item {
                 required property int index
                 readonly property var app: leaders.apps[index] || ({})
                 Layout.fillWidth: true
-                implicitHeight: view.compact ? 18 : 24
+                implicitHeight: view.compact ? 22 : 28
 
                 Rectangle {
                     anchors.fill: parent
-                    anchors.margins: -2
+                    anchors.leftMargin: -6
+                    anchors.rightMargin: -6
                     radius: Math.min(4, theme.radius)
                     color: Qt.alpha(theme.foreground, over.containsMouse ? 0.07 : 0)
                 }
                 RowLayout {
                     anchors.fill: parent
+                    anchors.bottomMargin: 3
                     spacing: 8
                     AppIcon { implicitWidth: 14; implicitHeight: 14; icon: leader.app.icon || ""; name: leader.app.name || "" }
                     Label { Layout.fillWidth: true; textFormat: Text.PlainText; text: leader.app.name || ""; elide: Text.ElideRight }
                     Label { text: view.format.bytes(leader.app.value || 0) }
+                }
+                // Its size against the biggest one.
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 2
+                    radius: 1
+                    color: Qt.alpha(theme.foreground, 0.07)
+                    Rectangle {
+                        anchors.left: parent.left
+                        height: parent.height
+                        radius: 1
+                        width: parent.width * (leader.app.value || 0) / leaders.most
+                        color: Qt.alpha(leaders.tint, 0.8)
+                        Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                    }
                 }
                 MouseArea {
                     id: over
@@ -89,13 +117,8 @@ Item {
 
     Flickable {
         id: flick
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        // Room under the line above, and still there while scrolled.
-        anchors.topMargin: view.gap
-        contentHeight: page.height + view.gap
+        anchors.fill: parent
+        contentHeight: page.height + view.gap * 2
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         ScrollBar.vertical: ThinScrollBar {}
@@ -103,11 +126,15 @@ Item {
         Loader {
             id: page
             x: view.gap
+            y: view.gap
             width: flick.width - view.gap * 2
+            // At least the whole window, so the graphs use the room there is.
+            height: item ? Math.max(item.implicitHeight, flick.height - view.gap * 2) : 0
             sourceComponent: view.part === "cpu" ? cpu : view.part === "memory" ? memory : view.part === "gpu" ? gpu
                 : view.part === "disk" ? disk : view.part === "network" ? network : null
-            onSourceComponentChanged: flick.contentY = 0
+            onSourceComponentChanged: { flick.contentY = 0; appear.restart() }
         }
+        NumberAnimation { id: appear; target: page; property: "opacity"; from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic }
     }
 
     Component {
@@ -128,10 +155,11 @@ Item {
                 }
                 Panel {
                     Layout.fillWidth: false
-                    Layout.preferredWidth: 260
+                    Layout.preferredWidth: 280
                     Layout.fillHeight: true
                     title: qsTr("NOW")
                     tint: view.blue
+                    words: true
                     Fact { name: qsTr("Temperature"); value: view.stats.cpuTemperature >= 0 ? view.format.number(view.stats.cpuTemperature, 0) + " °C" : "—" }
                     Fact { name: qsTr("Fastest core"); value: view.stats.cpuGHz >= 0 ? view.format.number(view.stats.cpuGHz, 2) + " GHz" : "—" }
                     Fact { name: qsTr("Threads"); value: String(processor.threads.length) }
@@ -160,13 +188,23 @@ Item {
                     readonly property int first: processor.hybrid && index === 1
                         ? processor.threads.findIndex(t => t.efficiency) : 0
                     readonly property int count: processor.threads.filter(t => !processor.hybrid || t.efficiency === (index === 1)).length
+                    fill: true
+                    Layout.fillHeight: true
                     title: !processor.hybrid ? qsTr("EACH THREAD") : index === 0 ? qsTr("PERFORMANCE CORES") : qsTr("EFFICIENCY CORES")
                     tint: view.blue
 
                     GridLayout {
                         id: cells
                         Layout.fillWidth: true
-                        columns: Math.max(2, Math.floor(width / (view.compact ? 110 : 140)))
+                        Layout.fillHeight: true
+                        // Rows of equal length, so no core is left on its own.
+                        readonly property int fit: Math.max(2, Math.floor(width / (view.compact ? 110 : 140)))
+                        columns: {
+                            // The widest layout that divides evenly, if it isn't too tall.
+                            for (let n = fit; n >= Math.max(2, fit / 2); --n)
+                                if (set.count % n === 0) return n
+                            return Math.max(1, Math.ceil(set.count / Math.max(1, Math.ceil(set.count / fit))))
+                        }
                         columnSpacing: 6
                         rowSpacing: 6
                         uniformCellWidths: true
@@ -178,10 +216,14 @@ Item {
                                 required property int index
                                 readonly property var thread: processor.threads[set.first + index] || ({})
                                 Layout.fillWidth: true
-                                implicitHeight: view.compact ? 40 : 58
+                                Layout.fillHeight: true
+                                implicitHeight: view.compact ? 44 : 58
                                 radius: Math.min(4, theme.radius)
-                                color: Qt.alpha(view.blue, 0.06)
-                                border.color: Qt.alpha(view.blue, 0.25)
+                                // Busier cores are brighter.
+                                readonly property real heat: Math.min(1, (thread.usage || 0) / 100)
+                                color: Qt.alpha(view.blue, 0.05 + heat * 0.35)
+                                border.color: Qt.alpha(view.blue, 0.22 + heat * 0.6)
+                                Behavior on color { ColorAnimation { duration: 300 } }
 
                                 Graph {
                                     anchors.fill: parent
@@ -213,18 +255,29 @@ Item {
             readonly property real total: Math.max(1, info.total || 1)
 
             Panel {
+                words: true
                 title: qsTr("WHERE IT IS")
                 note: view.format.bytes(info.total)
+                big: true
                 tint: view.magenta
                 // In use, then cache that can be reclaimed, then untouched.
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: view.compact ? 14 : 22
+                    implicitHeight: view.compact ? 16 : 22
                     radius: Math.min(4, theme.radius)
                     color: Qt.alpha(theme.foreground, 0.08)
+                    Layout.bottomMargin: 2
                     Row {
                         anchors.fill: parent
-                        Rectangle { height: parent.height; width: parent.width * (info.used || 0) / total; color: view.magenta }
+                        Rectangle {
+                            height: parent.height
+                            width: parent.width * (info.used || 0) / total
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0; color: Qt.darker(view.magenta, 1.35) }
+                                GradientStop { position: 1; color: view.magenta }
+                            }
+                        }
                         Rectangle {
                             height: parent.height
                             width: parent.width * Math.max(0, (info.available || 0) - (info.free || 0)) / total
@@ -232,9 +285,9 @@ Item {
                         }
                     }
                 }
-                Fact { name: qsTr("In use"); value: view.format.bytes(info.used) }
-                Fact { name: qsTr("Free for apps"); value: view.format.bytes(info.available) }
-                Fact { name: qsTr("Cache, given back when needed"); value: view.format.bytes(info.cached) }
+                Fact { name: qsTr("In use"); value: view.format.bytes(info.used); mark: view.magenta }
+                Fact { name: qsTr("Free for apps"); value: view.format.bytes(info.available); mark: Qt.alpha(theme.foreground, 0.2) }
+                Fact { name: qsTr("Cache, given back when needed"); value: view.format.bytes(info.cached); mark: Qt.alpha(view.magenta, 0.45) }
                 Fact { name: qsTr("Shared"); value: view.format.bytes(info.shared) }
                 Fact {
                     name: qsTr("Swap")
@@ -243,8 +296,8 @@ Item {
             }
             RowLayout {
                 spacing: view.gap
-                Chart { title: qsTr("IN USE"); note: view.format.bytes(info.used); tint: view.magenta; values: view.history.memory || []; Layout.alignment: Qt.AlignTop }
-                Leaders { title: qsTr("BIGGEST APPS"); tint: view.magenta; apps: view.hardware.topMemory || []; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop }
+                Chart { title: qsTr("IN USE"); note: view.format.bytes(info.used); tint: view.magenta; values: view.history.memory || [] }
+                Leaders { title: qsTr("BIGGEST APPS"); tint: view.magenta; apps: view.hardware.topMemory || []; Layout.preferredWidth: 1; Layout.fillHeight: true }
             }
         }
     }
@@ -254,6 +307,7 @@ Item {
         ColumnLayout {
             spacing: view.gap
             Label { visible: !view.stats.hasGpu; text: qsTr("No graphics readings"); opacity: 0.5 }
+            Item { visible: !view.stats.hasGpu; Layout.fillHeight: true }
 
             GridLayout {
                 visible: view.stats.hasGpu === true
@@ -283,12 +337,14 @@ Item {
             }
             RowLayout {
                 visible: view.stats.hasGpu === true
+                Layout.fillHeight: false
                 spacing: view.gap
                 Panel {
                     title: qsTr("NOW")
                     tint: view.green
+                    words: true
                     Layout.preferredWidth: 1
-                    Layout.alignment: Qt.AlignTop
+                    Layout.fillHeight: true
                     // -1 where the driver doesn't say.
                     Fact { name: qsTr("Fan"); value: view.stats.gpuFan >= 0 ? view.format.number(view.stats.gpuFan, 0) + "%" : "—" }
                     Fact { name: qsTr("Core clock"); value: view.stats.gpuClock >= 0 ? view.format.number(view.stats.gpuClock, 0) + " MHz" : "—" }
@@ -296,7 +352,7 @@ Item {
                     Fact { name: qsTr("Video encoder"); value: view.stats.gpuEncoder >= 0 ? view.format.number(view.stats.gpuEncoder, 0) + "%" : "—" }
                     Fact { name: qsTr("Video decoder"); value: view.stats.gpuDecoder >= 0 ? view.format.number(view.stats.gpuDecoder, 0) + "%" : "—" }
                 }
-                Leaders { title: qsTr("USING VIDEO MEMORY"); tint: view.green; apps: view.hardware.topVram || []; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop }
+                Leaders { title: qsTr("USING VIDEO MEMORY"); tint: view.green; apps: view.hardware.topVram || []; Layout.preferredWidth: 1; Layout.fillHeight: true }
             }
         }
     }
@@ -310,6 +366,7 @@ Item {
 
             // Two side by side where there is room.
             GridLayout {
+                id: drives
                 Layout.fillWidth: true
                 columns: view.width >= 900 && disks.length > 1 ? 2 : 1
                 columnSpacing: view.gap
@@ -325,8 +382,13 @@ Item {
                         note: [info.name, view.format.bytes(info.size),
                                info.temperature >= 0 ? view.format.number(info.temperature, 0) + " °C" : ""].filter(s => s).join(" · ")
                         tint: view.yellow
+                        fill: true
+                        Layout.fillHeight: true
+                        // An odd one out takes the whole row.
+                        Layout.columnSpan: drives.columns === 2 && index === disks.length - 1 && disks.length % 2 ? 2 : 1
 
                         RowLayout {
+                            Layout.fillHeight: true
                             spacing: view.gap
                             Repeater {
                                 model: 2
@@ -335,10 +397,13 @@ Item {
                                     required property int index
                                     readonly property string key: (index === 0 ? "read " : "write ") + drive.info.name
                                     Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
                                     Fact { name: flow.index === 0 ? qsTr("Read") : qsTr("Write"); value: view.format.rate(flow.index === 0 ? drive.info.read : drive.info.write) }
                                     Graph {
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: view.compact ? 44 : 64
+                                        Layout.fillHeight: true
+                                        Layout.preferredHeight: view.compact ? 40 : 64
+                                        dot: true
                                         values: view.past(flow.key)
                                         maximum: view.peak(view.past(flow.key), 5242880)
                                         color: view.yellow
@@ -360,6 +425,7 @@ Item {
                         readonly property var info: volumes[index] || ({})
                         readonly property real share: info.total > 0 ? info.used / info.total : 0
                         spacing: 4
+                        Layout.topMargin: index > 0 ? 4 : 0
                         Fact {
                             name: (volume.info.path || "") + "  ·  " + (volume.info.type || "")
                             value: view.format.bytes(volume.info.used) + " / " + view.format.bytes(volume.info.total)
@@ -373,7 +439,13 @@ Item {
                                 width: parent.width * volume.share
                                 height: parent.height
                                 radius: 3
-                                color: volume.share > 0.9 ? (theme.colors.red || theme.accent) : view.yellow
+                                id: used
+                                readonly property color ink: volume.share > 0.9 ? (theme.colors.red || theme.accent) : view.yellow
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+                                    GradientStop { position: 0; color: Qt.darker(used.ink, 1.4) }
+                                    GradientStop { position: 1; color: used.ink }
+                                }
                             }
                         }
                     }
@@ -398,10 +470,14 @@ Item {
                     note: info.connected ? [info.address, info.speed > 0 ? info.speed + " Mb/s" : ""].filter(s => s).join(" · ")
                                          : qsTr("Not connected")
                     tint: view.cyan
+                    words: true
+                    fill: info.connected === true
+                    Layout.fillHeight: info.connected === true
 
                     RowLayout {
                         // A link that is down has nothing to plot.
                         visible: link.info.connected === true
+                        Layout.fillHeight: true
                         spacing: view.gap
                         Repeater {
                             model: 2
@@ -410,10 +486,13 @@ Item {
                                 required property int index
                                 readonly property string key: (index === 0 ? "down " : "up ") + link.info.name
                                 Layout.preferredWidth: 1
+                                Layout.fillHeight: true
                                 Fact { name: way.index === 0 ? qsTr("Download") : qsTr("Upload"); value: view.format.rate(way.index === 0 ? link.info.down : link.info.up) }
                                 Graph {
                                     Layout.fillWidth: true
+                                    Layout.fillHeight: true
                                     Layout.preferredHeight: view.compact ? 44 : 64
+                                    dot: true
                                     values: view.past(way.key)
                                     maximum: view.peak(view.past(way.key), 1048576)
                                     color: view.cyan
@@ -424,6 +503,8 @@ Item {
                     }
                 }
             }
+            // With no link up, nothing else stretches.
+            Item { visible: !networks.some(n => n.connected); Layout.fillHeight: true }
         }
     }
 }

@@ -37,7 +37,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: 8
+        anchors.margins: backend.pad
         spacing: 8
 
         Row {
@@ -80,7 +80,7 @@ Item {
         anchors.right: parent.right
         anchors.top: bar.bottom
         anchors.bottom: parent.bottom
-        anchors.topMargin: 8
+        anchors.topMargin: backend.pad
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: view.shown.length
@@ -100,8 +100,8 @@ Item {
             HoverHandler { id: over }
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
+                anchors.leftMargin: backend.pad
+                anchors.rightMargin: backend.pad
                 spacing: 10
 
                 Rectangle {

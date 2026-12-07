@@ -7,17 +7,19 @@ Item {
     property var values: []
     property real maximum: 100
     property color color: "white"
+    property bool dot: false // marks the latest reading
     readonly property int slots: 60
+    readonly property real end: dot ? width - 5 : width
+    function level(value) { return height - 1.5 - Math.min(1, value / Math.max(maximum, 0.000001)) * (height - 4) }
 
     // A curve through every sample that never swings past it, so a flat zero
     // stays flat and no peak is drawn higher than it was.
     function curve(list, closed) {
         const n = list.length
         if (n < 2 || width <= 0 || height <= 0) return ""
-        const top = Math.max(maximum, 0.000001)
-        const step = width / (slots - 1)
-        const x = i => width - (n - 1 - i) * step
-        const y = i => height - 1.5 - Math.min(1, list[i] / top) * (height - 4)
+        const step = end / (slots - 1)
+        const x = i => end - (n - 1 - i) * step
+        const y = i => level(list[i])
         const slope = []
         for (let i = 0; i < n; ++i) {
             const a = i > 0 ? y(i) - y(i - 1) : 0
@@ -63,6 +65,14 @@ Item {
             PathSvg { path: graph.curve(graph.values || [], true) }
         }
         ShapePath {
+            strokeColor: Qt.alpha(graph.color, 0.16)
+            strokeWidth: 5
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            PathSvg { path: graph.curve(graph.values || [], false) }
+        }
+        ShapePath {
             strokeColor: graph.color
             strokeWidth: 1.6
             fillColor: "transparent"
@@ -70,5 +80,16 @@ Item {
             joinStyle: ShapePath.RoundJoin
             PathSvg { path: graph.curve(graph.values || [], false) }
         }
+    }
+
+    Rectangle {
+        visible: graph.dot && (graph.values || []).length > 1
+        width: 10
+        height: 10
+        radius: 5
+        x: graph.end - 5
+        y: visible ? graph.level(graph.values[graph.values.length - 1]) - 5 : 0
+        color: Qt.alpha(graph.color, 0.25)
+        Rectangle { anchors.centerIn: parent; width: 4; height: 4; radius: 2; color: graph.color }
     }
 }

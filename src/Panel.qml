@@ -2,28 +2,51 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// A card in a hardware view: a title, an optional note, then its content.
+// A card: a title, an optional note, then its content, with the same space on
+// all four sides.
 Rectangle {
     id: panel
     property string title
     property string note
     property color tint: theme.accent
+    property bool fill: false // the content takes whatever height the card is given
+    property bool big: false  // the note is the card's reading
+    property bool words: false // ends in a line of text, whose own spacing counts as padding
     default property alias content: body.data
 
+    readonly property int pad: backend.pad
+    readonly property int headGap: backend.compact ? 8 : 12
+    readonly property color base: theme.colors.dark_background || Qt.darker(theme.background, 1.2)
+
     Layout.fillWidth: true
-    implicitHeight: body.implicitHeight + (backend.compact ? 34 : 44)
-    radius: Math.min(5, theme.radius)
-    color: theme.colors.dark_background || Qt.darker(theme.background, 1.2)
-    border.color: Qt.alpha(theme.foreground, 0.07)
+    // Letters sit a few pixels inside their line, so lines of text get that much
+    // less room than boxes do and every edge looks the same distance away.
+    readonly property int leading: 3
+    readonly property int foot: words ? pad - leading : pad
+    readonly property int bodyTop: pad - leading + head.height + headGap
+    implicitHeight: bodyTop + body.implicitHeight + foot
+    radius: Math.min(8, theme.radius)
+    // A breath of the card's colour from the top.
+    gradient: Gradient {
+        GradientStop { position: 0; color: Qt.tint(panel.base, Qt.alpha(panel.tint, 0.07)) }
+        GradientStop { position: 1; color: panel.base }
+    }
+    border.color: Qt.alpha(theme.foreground, 0.08)
 
     RowLayout {
         id: head
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: backend.compact ? 8 : 12
+        x: panel.pad
+        y: panel.pad - panel.leading
+        width: panel.width - panel.pad * 2
+        height: 17 // the same with or without a large reading, so cards line up
         spacing: 8
-        Rectangle { implicitWidth: 7; implicitHeight: 7; radius: 4; color: panel.tint }
+        Rectangle {
+            implicitWidth: 7
+            implicitHeight: 7
+            radius: 4
+            color: panel.tint
+            Rectangle { anchors.centerIn: parent; width: 11; height: 11; radius: 6; color: Qt.alpha(panel.tint, 0.14) }
+        }
         Label {
             Layout.fillWidth: true
             textFormat: Text.PlainText
@@ -33,15 +56,21 @@ Rectangle {
             opacity: 0.7
             elide: Text.ElideRight
         }
-        Label { textFormat: Text.PlainText; text: panel.note; font.pixelSize: 11; opacity: 0.55 }
+        Label {
+            textFormat: Text.PlainText
+            text: panel.note
+            font.pixelSize: panel.big ? 14 : 11
+            font.weight: panel.big ? Font.DemiBold : Font.Normal
+            color: panel.big ? panel.tint : theme.foreground
+            opacity: panel.big ? 1 : 0.55
+        }
     }
     ColumnLayout {
         id: body
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: head.bottom
-        anchors.margins: backend.compact ? 8 : 12
-        anchors.topMargin: 8
+        x: panel.pad
+        y: panel.bodyTop
+        width: panel.width - panel.pad * 2
+        height: panel.fill ? panel.height - panel.bodyTop - panel.foot : implicitHeight
         spacing: 6
     }
 }

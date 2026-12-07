@@ -39,7 +39,6 @@ Item {
     ListView {
         id: list
         anchors.fill: parent
-        anchors.topMargin: 4
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         // A count, so a refresh doesn't scroll back to the top.
@@ -47,8 +46,10 @@ Item {
         ScrollBar.vertical: ThinScrollBar {}
         header: Label {
             width: list.width
-            leftPadding: 14
-            bottomPadding: 6
+            leftPadding: backend.pad
+            rightPadding: backend.pad
+            topPadding: backend.pad
+            bottomPadding: backend.pad
             wrapMode: Text.Wrap
             font.pixelSize: 11
             opacity: 0.55
@@ -68,8 +69,8 @@ Item {
             HoverHandler { id: over }
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 18
+                anchors.leftMargin: backend.pad
+                anchors.rightMargin: backend.pad
                 spacing: 12
 
                 Item {

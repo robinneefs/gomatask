@@ -31,6 +31,8 @@ class Backend : public QObject {
     Q_PROPERTY(bool holdOrder READ holdOrder WRITE setHoldOrder NOTIFY holdOrderChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(bool compact READ compact WRITE setCompact NOTIFY compactChanged)
+    // The one space used at every edge, between cards and inside them.
+    Q_PROPERTY(int pad READ pad NOTIFY compactChanged)
     Q_PROPERTY(QString tab READ tab WRITE setTab NOTIFY tabChanged)
     Q_PROPERTY(bool recording READ recording WRITE setRecording NOTIFY recordingChanged)
     Q_PROPERTY(QVariantList hogs READ hogs NOTIFY hogsChanged)
@@ -70,6 +72,7 @@ public:
     bool holdOrder() const { return m_holdOrder; }
     QString error() const { return m_error; }
     bool compact() const { return m_compact; }
+    int pad() const { return m_compact ? 12 : 16; }
     QString tab() const { return m_tab; }
     void setTab(const QString &tab);
     bool recording() const { return m_recording; }
