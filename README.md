@@ -28,7 +28,7 @@ omarchy plugin remove ggenie.gomatask
 
 ## Tabs
 
-**Overview** (`Ctrl+0`, the four squares) shows a bit of everything at once: processor threads, memory, graphics, disks, network and the top apps. Click a card to open its tab.
+**Overview** (`Ctrl+0`, the GomaTask icon) shows a bit of everything at once: processor threads, memory, graphics, disks, network and the top apps. Click a card to open its tab.
 
 The cards along the top are tabs. **Processes** is the list; **CPU**, **Memory**, **GPU**, **Disk** and **Network** each show that part in detail: every CPU thread, where memory is, the graphics card, each drive and each network link. `Ctrl+1` to `Ctrl+6` or `Ctrl+PgUp`/`PgDn` switch between them, and `Esc` returns to the processes.
 

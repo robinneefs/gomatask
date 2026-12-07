@@ -201,7 +201,7 @@ ApplicationWindow {
                     width: parent.width - backend.pad * 2
                     spacing: backend.pad
 
-                    // The overview: four small squares, one for each kind of thing.
+                    // The overview, under the app's own icon.
                     Rectangle {
                         id: home
                         objectName: "tab-overview"
@@ -215,21 +215,14 @@ ApplicationWindow {
                         Accessible.name: qsTr("Overview")
                         HoverHandler { id: homeHover; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: win.openView("overview") }
-                        Grid {
+                        Image {
                             anchors.centerIn: parent
-                            columns: 2
-                            spacing: 3
+                            width: Math.min(36, home.width - 8)
+                            height: width
+                            source: "qrc:/gomatask.svg"
+                            // Drawn at twice the size, so it stays sharp on a scaled screen.
+                            sourceSize: Qt.size(width * 2, height * 2)
                             opacity: home.current || homeHover.hovered ? 1 : 0.75
-                            Repeater {
-                                model: ["blue", "magenta", "green", "yellow"]
-                                Rectangle {
-                                    required property string modelData
-                                    width: 9
-                                    height: 9
-                                    radius: 2
-                                    color: theme.colors[modelData] || theme.accent
-                                }
-                            }
                         }
                         Rectangle {
                             visible: home.current
