@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=GomaTask
+Comment=See what is slowing your computer down, and stop it
+Exec=gomatask
+Icon=gomatask
+Terminal=false
+Categories=System;Monitor;
+Keywords=task;process;kill;monitor;cpu;memory;
+StartupWMClass=gomatask

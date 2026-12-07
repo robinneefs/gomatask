@@ -1,0 +1,450 @@
+#include "backend.h"
+
+#include <QCoreApplication>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QStorageInfo>
+
+#include <algorithm>
+#include <cerrno>
+#include <csignal>
+#include <pwd.h>
+#include <unistd.h>
+
+#include "grouping.h"
+
+namespace {
+
+constexpr int kHistory = 150; // five minutes at one sample every two seconds
+
+void push(QVariantList &list, double value) {
+    list << value;
+    while (list.size() > kHistory)
+        list.removeFirst();
+}
+
+// Ending one of these takes the desktop, or its sound, with it.
+bool critical(const QString &name) {
+    static const QStringList names{"Hyprland", "systemd", "quickshell", "uwsm", "dbus-broker", "dbus-broker-launch",
+                                   "dbus-daemon", "Xwayland", "pipewire", "wireplumber", "sddm", "login"};
+    return names.contains(name);
+}
+
+QString userName(uint uid) {
+    const passwd *entry = getpwuid(uid);
+    return entry ? QString::fromLocal8Bit(entry->pw_name) : QString::number(uid);
+}
+
+} // namespace
+
+Backend::Backend(const Options &options, QObject *parent)
+    : QObject(parent), m_options(options), m_sampler(options.proc, options.sys) {
+    m_pool.setMaxThreadCount(1);
+
+    connect(&m_gpuQuery, &QProcess::finished, this, [this] {
+        const QList<QByteArray> fields = m_gpuQuery.readAllStandardOutput().split('\n').value(0).split(',');
+        if (m_gpuQuery.exitCode() != 0 || fields.size() < 5) {
+            m_gpu.clear();
+            return;
+        }
+        m_gpu = {{"gpu", fields[0].trimmed().toDouble()},
+                 {"gpuTemperature", fields[1].trimmed().toDouble()},
+                 {"vramUsed", fields[2].trimmed().toDouble() * 1048576},
+                 {"vramTotal", fields[3].trimmed().toDouble() * 1048576},
+                 {"gpuWatts", fields[4].trimmed().toDouble()}};
+    });
+    connect(&m_gpuMonitor, &QProcess::finished, this, [this] {
+        m_gpuProcesses = parsePmon(m_gpuMonitor.readAllStandardOutput());
+    });
+    connect(&m_windowQuery, &QProcess::finished, this, [this] {
+        const QJsonArray clients = QJsonDocument::fromJson(m_windowQuery.readAllStandardOutput()).array();
+        m_windows.clear();
+        for (const QJsonValue &client : clients)
+            m_windows.insert(client["pid"].toInt(), client["class"].toString());
+    });
+
+    connect(&m_timer, &QTimer::timeout, this, &Backend::refresh);
+    if (m_options.interval > 0) {
+        refresh();
+        // The first sample has no rates yet, so the second comes quickly.
+        QTimer::singleShot(600, this, &Backend::refresh);
+        m_timer.start(m_options.interval);
+    }
+}
+
+Backend::~Backend() {
+    for (QProcess *process : {&m_gpuQuery, &m_gpuMonitor, &m_windowQuery}) {
+        process->disconnect(this);
+        if (process->state() != QProcess::NotRunning) {
+            process->kill();
+            process->waitForFinished(500);
+        }
+    }
+    m_pool.waitForDone();
+}
+
+void Backend::queryTools() {
+    auto start = [](QProcess &process, const QString &program, const QStringList &arguments) {
+        if (!program.isEmpty() && process.state() == QProcess::NotRunning)
+            process.start(program, arguments);
+    };
+    start(m_gpuQuery, m_options.nvidiaSmi,
+          {"--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw",
+           "--format=csv,noheader,nounits"});
+    start(m_gpuMonitor, m_options.nvidiaSmi, {"pmon", "-c", "1", "-s", "um"});
+    start(m_windowQuery, m_options.hyprctl, {"clients", "-j"});
+}
+
+QHash<int, QPair<double, qint64>> Backend::parsePmon(const QByteArray &output) {
+    QHash<int, QPair<double, qint64>> result;
+    int pid = -1, sm = -1, fb = -1;
+    for (const QByteArray &line : output.split('\n')) {
+        QList<QByteArray> parts = line.simplified().split(' ');
+        if (parts.value(0) == "#") {
+            // The column order differs between driver versions.
+            parts.removeFirst();
+            if (parts.contains("pid")) {
+                pid = parts.indexOf("pid");
+                sm = parts.indexOf("sm");
+                fb = parts.indexOf("fb");
+            }
+            continue;
+        }
+        if (pid < 0 || sm < 0 || parts.size() <= std::max({pid, sm, fb}))
+            continue;
+        auto &entry = result[parts[pid].toInt()];
+        entry.first += parts[sm].toDouble(); // "-" reads as 0
+        if (fb >= 0)
+            entry.second += parts[fb].toLongLong() * 1048576;
+    }
+    return result;
+}
+
+void Backend::refresh() {
+    if (m_paused || m_sampling)
+        return;
+    m_sampling = true;
+    queryTools();
+    const double seconds = m_since.isValid() ? m_since.restart() / 1000.0 : 0;
+    if (!m_since.isValid())
+        m_since.start();
+    m_pool.start([this, seconds] {
+        const Snapshot snapshot = m_sampler.sample(seconds);
+        QMetaObject::invokeMethod(this, [this, snapshot] {
+            m_sampling = false;
+            if (!m_paused)
+                apply(snapshot);
+        });
+    });
+}
+
+void Backend::apply(const Snapshot &snapshot) {
+    m_snapshot = snapshot;
+    rebuild();
+
+    const Totals &t = m_snapshot.totals;
+    const QStorageInfo root = QStorageInfo::root();
+    m_stats = {{"cpu", t.cpu}, {"cpuTemperature", t.cpuTemperature}, {"cpuGHz", t.cpuGHz},
+               {"memoryUsed", double(t.memoryUsed)}, {"memoryTotal", double(t.memoryTotal)},
+               {"swapUsed", double(t.swapUsed)}, {"diskRead", t.diskRead}, {"diskWrite", t.diskWrite},
+               {"diskFull", root.bytesTotal() > 0 ? 100.0 * (1.0 - double(root.bytesAvailable()) / root.bytesTotal()) : 0},
+               {"netDown", t.netDown}, {"netUp", t.netUp}, {"uptime", t.uptime},
+               {"hasGpu", !m_gpu.isEmpty()}};
+    m_stats.insert(m_gpu);
+
+    const QList<QPair<QString, double>> series{
+        {"cpu", t.cpu},
+        {"memory", t.memoryTotal ? 100.0 * t.memoryUsed / t.memoryTotal : 0},
+        {"gpu", m_gpu.value("gpu").toDouble()},
+        {"disk", t.diskRead + t.diskWrite},
+        {"network", t.netDown + t.netUp}};
+    for (const auto &[key, value] : series) {
+        QVariantList list = m_history.value(key).toList();
+        push(list, value);
+        m_history.insert(key, list);
+    }
+    emit updated();
+    emit selectedChanged();
+}
+
+// Turns the snapshot into one row per app.
+void Backend::rebuild() {
+    const QVector<Proc> &all = m_snapshot.processes;
+    const int self = int(QCoreApplication::applicationPid());
+
+    // The tools this app runs to take its readings would flicker in and out.
+    QVector<Proc> processes;
+    for (const Proc &p : all)
+        if (p.ppid != self)
+            processes << p;
+    m_snapshot.processes = processes;
+
+    m_all.clear();
+    m_members.clear();
+    QHash<QString, QVariantList> histories;
+    for (const Group &g : group(m_snapshot.processes)) {
+        const Proc &root = m_snapshot.processes[g.root];
+        Row row;
+        row.id = QString::number(root.pid) + ':' + QString::number(root.started);
+        row.pid = root.pid;
+        row.uid = root.uid;
+        row.command = root.command;
+        row.started = root.started;
+        row.count = g.members.size();
+        QString windowClass;
+        for (int i : g.members) {
+            const Proc &p = m_snapshot.processes[i];
+            row.cpu += p.cpu;
+            row.memory += p.memory;
+            row.threads += p.threads;
+            if (p.disk >= 0)
+                row.disk = std::max(row.disk, 0.0) + p.disk;
+            const auto gpu = m_gpuProcesses.value(p.pid);
+            row.gpu += gpu.first;
+            row.vram += gpu.second;
+            row.suspended = row.suspended || p.state == 'T';
+            if (windowClass.isEmpty())
+                windowClass = m_windows.value(p.pid);
+        }
+        row.app = !windowClass.isEmpty();
+
+        AppInfo::Entry entry = m_apps.find(root.name);
+        if (entry.name.isEmpty() && row.app)
+            entry = m_apps.find(windowClass);
+        row.name = entry.name.isEmpty() ? root.name : entry.name;
+        row.icon = entry.icon;
+
+        QVariantList history = m_cpuHistory.value(row.id);
+        push(history, row.cpu);
+        histories.insert(row.id, history);
+        m_members.insert(row.id, g.members);
+        m_all << row;
+    }
+    m_cpuHistory = histories;
+    show();
+}
+
+// Filters and sorts the rows into the list.
+void Backend::show() {
+    QVector<Row> rows;
+    const QString needle = m_filter.trimmed();
+    for (const Row &row : m_all) {
+        if ((m_view == "apps" && !row.app) || (m_view == "background" && row.app))
+            continue;
+        if (!needle.isEmpty()) {
+            bool match = row.name.contains(needle, Qt::CaseInsensitive);
+            for (int i : m_members.value(row.id)) {
+                const Proc &p = m_snapshot.processes[i];
+                match = match || p.name.contains(needle, Qt::CaseInsensitive)
+                    || p.command.contains(needle, Qt::CaseInsensitive) || QString::number(p.pid) == needle;
+            }
+            if (!match)
+                continue;
+        }
+        rows << row;
+    }
+
+    const auto less = [this](const Row &a, const Row &b) {
+        if (m_sortKey == "name")
+            return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
+        if (m_sortKey == "memory")
+            return a.memory < b.memory;
+        if (m_sortKey == "gpu")
+            return a.gpu != b.gpu ? a.gpu < b.gpu : a.vram < b.vram;
+        if (m_sortKey == "disk")
+            return a.disk < b.disk;
+        // Idle apps all read 0%, so memory orders them.
+        return qRound(a.cpu * 10) != qRound(b.cpu * 10) ? a.cpu < b.cpu : a.memory < b.memory;
+    };
+    std::stable_sort(rows.begin(), rows.end(), [&](const Row &a, const Row &b) {
+        return m_descending ? less(b, a) : less(a, b);
+    });
+
+    // While the pointer is over the list, rows stay put under it.
+    if (m_holdOrder) {
+        QHash<QString, int> place;
+        for (int i = 0; i < m_model.rows().size(); ++i)
+            place.insert(m_model.rows()[i].id, i);
+        std::stable_sort(rows.begin(), rows.end(), [&](const Row &a, const Row &b) {
+            return place.value(a.id, INT_MAX) < place.value(b.id, INT_MAX);
+        });
+    }
+    m_model.sync(rows);
+
+    if (!m_picked || m_model.indexOf(m_selected) < 0) {
+        m_picked = false;
+        const QString top = m_model.count() ? m_model.rows().first().id : QString();
+        if (top != m_selected) {
+            m_selected = top;
+            emit selectedChanged();
+        }
+    }
+}
+
+const Row *Backend::selectedRow() const {
+    const int at = m_model.indexOf(m_selected);
+    return at < 0 ? nullptr : &m_model.rows()[at];
+}
+
+QVariantMap Backend::selected() const {
+    const Row *row = selectedRow();
+    if (!row)
+        return {};
+    QVector<int> members = m_members.value(row->id);
+    std::sort(members.begin(), members.end(), [this](int a, int b) {
+        const Proc &x = m_snapshot.processes[a], &y = m_snapshot.processes[b];
+        return x.cpu != y.cpu ? x.cpu > y.cpu : x.memory > y.memory;
+    });
+    QVariantList children;
+    for (int i : members) {
+        const Proc &p = m_snapshot.processes[i];
+        children << QVariantMap{{"pid", p.pid}, {"name", p.name}, {"command", p.command}, {"cpu", p.cpu},
+                                {"memory", double(p.memory)}};
+    }
+    static const double ticks = sysconf(_SC_CLK_TCK);
+    return {{"id", row->id}, {"name", row->name}, {"icon", row->icon}, {"command", row->command},
+            {"pid", row->pid}, {"user", userName(row->uid)}, {"threads", row->threads},
+            {"running", std::max(0.0, m_snapshot.totals.uptime - row->started / ticks)},
+            {"memory", double(row->memory)}, {"vram", double(row->vram)}, {"suspended", row->suspended},
+            {"own", row->uid == getuid()}, {"self", row->pid == QCoreApplication::applicationPid()},
+            {"history", m_cpuHistory.value(row->id)}, {"children", children}};
+}
+
+QVariantMap Backend::target(int pid) const {
+    const Row *row = selectedRow();
+    if (!row)
+        return {};
+    QVariantList pids;
+    QString name = row->name;
+    bool dangerous = false;
+    for (int i : m_members.value(row->id)) {
+        const Proc &p = m_snapshot.processes[i];
+        if (pid && p.pid != pid)
+            continue;
+        if (pid)
+            name = p.name;
+        dangerous = dangerous || critical(p.name);
+        pids << QVariantMap{{"pid", p.pid}, {"started", QString::number(p.started)}};
+    }
+    if (pids.isEmpty())
+        return {};
+    return {{"name", name}, {"processes", pids}, {"count", pids.size()}, {"critical", dangerous},
+            {"own", row->uid == getuid()}};
+}
+
+void Backend::send(const QVariantMap &target, const QString &action) {
+    int signal = 0;
+    if (action == "end")
+        signal = SIGTERM;
+    else if (action == "kill")
+        signal = SIGKILL;
+    else if (action == "suspend")
+        signal = SIGSTOP;
+    else if (action == "resume")
+        signal = SIGCONT;
+    else
+        return;
+
+    bool denied = false;
+    for (const QVariant &entry : target.value("processes").toList()) {
+        const QVariantMap process = entry.toMap();
+        const int pid = process.value("pid").toInt();
+        // Never init, a process group (zero or negative), or this app.
+        if (pid <= 1 || pid == QCoreApplication::applicationPid())
+            continue;
+        // The number may belong to a different program by now.
+        if (Sampler::startTime(pid) != process.value("started").toString().toULongLong())
+            continue;
+        if (::kill(pid, signal) != 0) {
+            denied = denied || errno == EPERM;
+            continue;
+        }
+        // A suspended process can't act on a request to quit until it runs.
+        if (signal == SIGTERM)
+            ::kill(pid, SIGCONT);
+    }
+    setError(denied ? tr("%1 belongs to another user, so it needs administrator rights.")
+                          .arg(target.value("name").toString())
+                    : QString());
+    if (m_options.interval > 0)
+        QTimer::singleShot(400, this, &Backend::refresh);
+}
+
+void Backend::select(const QString &id) {
+    m_picked = true;
+    if (id == m_selected)
+        return;
+    m_selected = id;
+    setError({});
+    emit selectedChanged();
+}
+
+void Backend::selectOffset(int offset) {
+    if (!m_model.count())
+        return;
+    const int at = std::clamp(m_model.indexOf(m_selected) + offset, 0, m_model.count() - 1);
+    select(m_model.rows()[at].id);
+}
+
+void Backend::setFilter(const QString &filter) {
+    if (filter == m_filter)
+        return;
+    m_filter = filter;
+    const bool hold = m_holdOrder;
+    m_holdOrder = false;
+    show();
+    m_holdOrder = hold;
+    emit viewChanged();
+}
+
+void Backend::setView(const QString &view) {
+    if (view == m_view)
+        return;
+    m_view = view;
+    show();
+    emit viewChanged();
+}
+
+void Backend::sortBy(const QString &key) {
+    if (key == m_sortKey) {
+        m_descending = !m_descending;
+    } else {
+        m_sortKey = key;
+        m_descending = key != "name";
+    }
+    // Asking for an order overrides holding the old one.
+    const bool hold = m_holdOrder;
+    m_holdOrder = false;
+    show();
+    m_holdOrder = hold;
+    emit viewChanged();
+}
+
+void Backend::setPaused(bool paused) {
+    if (paused == m_paused)
+        return;
+    m_paused = paused;
+    emit pausedChanged();
+    if (!paused) {
+        m_since.invalidate();
+        refresh();
+    }
+}
+
+void Backend::setHoldOrder(bool hold) {
+    if (hold == m_holdOrder)
+        return;
+    m_holdOrder = hold;
+    if (!hold)
+        show();
+    emit holdOrderChanged();
+}
+
+void Backend::setError(const QString &error) {
+    if (error == m_error)
+        return;
+    m_error = error;
+    emit errorChanged();
+}

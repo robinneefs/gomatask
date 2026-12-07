@@ -1,0 +1,36 @@
+# GomaTask
+
+A task manager for Omarchy, built to find what is slowing the machine down and stop it. CPU, memory, GPU, disk and network graphs sit above a list of apps, each with its helper processes grouped under it. It follows the Omarchy theme.
+
+## Keys
+
+| Key | Does |
+|---|---|
+| `/` | Filter by name, PID or command |
+| `↑` `↓` | Select |
+| `Del` | End (ask to quit) |
+| `Shift+Del` | Force kill |
+| `S` | Suspend or resume |
+| `Space` | Pause updates |
+| `Tab` | All, apps or background |
+| `1` – `5` | Sort by CPU, memory, GPU, disk or name |
+| `Esc` | Clear the filter |
+| `?` | Show the shortcuts |
+| `Q` | Quit |
+
+## What the numbers mean
+
+- **CPU** is a share of the whole processor, so one busy thread of 28 reads as about 3.6%.
+- **Memory** is what a process holds and shares with no other.
+- **GPU** and VRAM come from `nvidia-smi`; other graphics cards aren't read yet.
+- **Disk** shows `—` for processes of other users, which can't be read, and those can't be ended either.
+- Network is shown for the whole machine only.
+
+While the pointer is over the list, rows keep their order.
+
+## Build
+
+```bash
+bin/test
+cmake --install build --prefix ~/.local
+```

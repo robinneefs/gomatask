@@ -1,0 +1,12 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="Graph.qml">Graph.qml</file>
+        <file alias="Tile.qml">Tile.qml</file>
+        <file alias="AppIcon.qml">AppIcon.qml</file>
+        <file alias="ActionButton.qml">ActionButton.qml</file>
+        <file alias="DetailPane.qml">DetailPane.qml</file>
+        <file alias="gomatask.svg">../share/gomatask.svg</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+    </qresource>
+</RCC>
