@@ -161,43 +161,59 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
+    // The figures and the two choices share a line where they fit, and take one
+    // each where they don't.
+    GridLayout {
+        id: under
         visible: plot.details
         Layout.fillWidth: true
         Layout.fillHeight: false
-        Layout.leftMargin: area.gutter
-        spacing: 12
+        Layout.leftMargin: plot.width >= 240 ? area.gutter : 0
+        readonly property real room: plot.width - Layout.leftMargin
+        readonly property bool two: figures.implicitWidth + 12 + choices.implicitWidth > room
+        columns: two ? 1 : 2
+        columnSpacing: 12
+        rowSpacing: 4
 
-        Repeater {
-            model: [
-                { name: qsTr("Low"), value: plot.low, wide: 420 },
-                { name: qsTr("Average"), value: plot.average, wide: 0 },
-                { name: qsTr("Peak"), value: plot.peak, wide: 0 }
-            ]
-            Row {
-                required property var modelData
-                visible: plot.width >= modelData.wide
-                spacing: 4
-                Label { text: parent.modelData.name; font.pixelSize: 10; opacity: 0.5 }
-                Value { text: plot.shown.length ? plot.text(parent.modelData.value) : "—"; font.pixelSize: 10 }
+        Row {
+            id: figures
+            Layout.fillWidth: true
+            spacing: 12
+            Repeater {
+                model: [
+                    { name: qsTr("Low"), value: plot.low, wide: 420 },
+                    { name: qsTr("Average"), value: plot.average, wide: 300 },
+                    { name: qsTr("Peak"), value: plot.peak, wide: 0 }
+                ]
+                Row {
+                    required property var modelData
+                    visible: plot.width >= modelData.wide
+                    spacing: 4
+                    Label { text: parent.modelData.name; font.pixelSize: 10; opacity: 0.5 }
+                    Value { text: plot.shown.length ? plot.text(parent.modelData.value) : "—"; font.pixelSize: 10 }
+                }
             }
         }
-        Item { Layout.fillWidth: true }
-        Chip {
-            objectName: "scaleChip"
-            options: plot.scales()
-            current: plot.ceiling
-            onChosen: value => {
-                plot.ceiling = value
-                if (plot.key !== "") backend.setChartScale(plot.key, value)
+        Row {
+            id: choices
+            Layout.alignment: Qt.AlignRight
+            spacing: 6
+            Chip {
+                objectName: "scaleChip"
+                options: plot.scales()
+                current: plot.ceiling
+                onChosen: value => {
+                    plot.ceiling = value
+                    if (plot.key !== "") backend.setChartScale(plot.key, value)
+                }
             }
-        }
-        Chip {
-            objectName: "spanChip"
-            visible: plot.width >= 340
-            options: [{ value: 30, label: qsTr("%1 min").arg(1) }, { value: 60, label: qsTr("%1 min").arg(2) }, { value: 150, label: qsTr("%1 min").arg(5) }]
-            current: backend.span
-            onChosen: value => backend.span = value
+            Chip {
+                objectName: "spanChip"
+                visible: plot.width >= 200
+                options: [{ value: 30, label: qsTr("%1 min").arg(1) }, { value: 60, label: qsTr("%1 min").arg(2) }, { value: 150, label: qsTr("%1 min").arg(5) }]
+                current: backend.span
+                onChosen: value => backend.span = value
+            }
         }
     }
 }

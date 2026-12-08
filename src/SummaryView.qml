@@ -14,6 +14,7 @@ Item {
     readonly property var history: backend.history
     readonly property int gap: backend.pad
     readonly property bool broad: width >= 1000
+    readonly property bool narrow: width < 700
     readonly property color blue: theme.colors.blue || theme.accent
     readonly property color magenta: theme.colors.magenta || theme.accent
     readonly property color green: theme.colors.green || theme.accent
@@ -88,11 +89,14 @@ Item {
                 onOpened: view.open("cpu")
                 Layout.fillHeight: true
 
-                RowLayout {
+                GridLayout {
                     Layout.fillHeight: true
-                    spacing: view.gap
+                    columns: view.narrow ? 1 : 2
+                    columnSpacing: view.gap
+                    rowSpacing: view.gap
 
                     ColumnLayout {
+                        Layout.fillWidth: true
                         Layout.fillHeight: true
                         DotGraph {
                             Layout.fillWidth: true
@@ -116,8 +120,9 @@ Item {
                     // Every thread, read down each column.
                     GridLayout {
                         id: cores
-                        readonly property int across: view.width >= 1150 ? 4 : view.width >= 850 ? 3 : 2
-                        Layout.alignment: Qt.AlignVCenter
+                        readonly property int across: view.narrow ? Math.max(1, Math.min(4, Math.floor((view.width - view.gap * 3) / (106 + view.gap))))
+                            : view.width >= 1150 ? 4 : view.width >= 850 ? 3 : 2
+                        Layout.alignment: view.narrow ? Qt.AlignHCenter : Qt.AlignVCenter
                         Layout.fillWidth: false
                         flow: GridLayout.TopToBottom
                         rows: Math.max(1, Math.ceil(view.threads.length / across))

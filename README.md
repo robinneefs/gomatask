@@ -54,6 +54,10 @@ The last hour, six hours, day or week, with the busiest moments and the apps beh
 
 *The pictures show an invented computer.*
 
+## Any window size
+
+Tile it however you like. Side-by-side cards go below each other as the window narrows, the tabs and toolbar wrap onto more rows, and lists drop their least important columns first, down to 360 pixels wide.
+
 ## GomaBar
 
 [GomaBar](https://github.com/robinneefs/gomabar) puts the readings in your bar. It is listed on its own so it works with any task manager. With both installed it opens GomaTask, records its history, watches for warnings while the app is closed, and shares the warning limits.
@@ -125,3 +129,5 @@ tools/app-screenshots/make.sh    # redraw the pictures
 ```
 
 `bar/` and `reader/` are GomaBar. `bin/release-bar` assembles its repository in `../gomabar` from them and the shared sources; edit here, not there.
+
+`tools/app-screenshots/sweep.sh` draws every tab and dialog at many window sizes on an awkward invented computer, and lists anything that overlaps or spills. Run it after changing a layout (it needs bubblewrap).

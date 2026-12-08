@@ -104,13 +104,14 @@ Item {
                     }
                 }
                 Label {
+                    visible: view.width >= 520
                     Layout.preferredWidth: 90
                     text: row.entry.kind === "app" ? qsTr("App") : row.entry.kind === "service" ? qsTr("Service") : qsTr("Hyprland")
                     font.pixelSize: 11
                     opacity: 0.55
                 }
                 Label {
-                    Layout.preferredWidth: 80
+                    Layout.preferredWidth: view.width >= 520 ? 80 : 64
                     horizontalAlignment: Text.AlignRight
                     text: view.cost(row.entry)
                 }

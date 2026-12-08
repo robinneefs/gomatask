@@ -25,7 +25,10 @@ Rectangle {
     // less room than boxes do and every edge looks the same distance away.
     readonly property int leading: 3
     readonly property int foot: words ? pad - leading : pad
-    readonly property int bodyTop: pad - leading + head.height + headGap
+    // Too long to share the title's line, the note takes one of its own.
+    readonly property bool stacked: note !== "" && name.implicitWidth + reading.implicitWidth + 23 > width - pad * 2
+    readonly property int headHeight: stacked ? 34 : 17
+    readonly property int bodyTop: pad - leading + headHeight + headGap
     implicitHeight: bodyTop + body.implicitHeight + foot
     radius: Math.min(8, theme.radius)
     // A breath of the card's colour from the top.
@@ -46,13 +49,15 @@ Rectangle {
         onClicked: panel.opened()
     }
 
-    RowLayout {
+    GridLayout {
         id: head
         x: panel.pad
         y: panel.pad - panel.leading
         width: panel.width - panel.pad * 2
-        height: 17 // the same with or without a large reading, so cards line up
-        spacing: 8
+        height: panel.headHeight // the same with or without a large reading, so cards line up
+        columns: panel.stacked ? 2 : 3
+        columnSpacing: 8
+        rowSpacing: 0
         Rectangle {
             implicitWidth: 7
             implicitHeight: 7
@@ -61,6 +66,7 @@ Rectangle {
             Rectangle { anchors.centerIn: parent; width: 11; height: 11; radius: 6; color: Qt.alpha(panel.tint, 0.14) }
         }
         Label {
+            id: name
             Layout.fillWidth: true
             textFormat: Text.PlainText
             text: panel.title
@@ -69,8 +75,13 @@ Rectangle {
             opacity: 0.7
             elide: Text.ElideRight
         }
+        Item { visible: panel.stacked; implicitWidth: 7 }
         Value {
+            id: reading
+            Layout.fillWidth: panel.stacked
+            Layout.maximumWidth: panel.width - panel.pad * 2 - 15
             text: panel.note
+            elide: Text.ElideRight
             font.pixelSize: panel.big ? 14 : 11
             font.weight: panel.big ? Font.DemiBold : Font.Normal
             color: panel.big ? panel.tint : theme.foreground

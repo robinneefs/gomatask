@@ -113,39 +113,51 @@ Item {
                          : Qt.alpha(theme.foreground, 0.25)
                 }
                 Label {
-                    Layout.preferredWidth: Math.min(280, view.width * 0.3)
+                    Layout.fillWidth: view.width < 760
+                    Layout.preferredWidth: view.width < 760 ? 1 : Math.min(280, view.width * 0.3)
                     textFormat: Text.PlainText
                     text: row.service.name || ""
                     elide: Text.ElideRight
                 }
                 Label {
+                    visible: view.width >= 760
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: row.service.detail || ""
                     opacity: 0.5
                     elide: Text.ElideRight
                 }
-                Label { Layout.preferredWidth: 60; text: row.service.scope === "user" ? qsTr("yours") : qsTr("system"); opacity: 0.5 }
-                Label { Layout.preferredWidth: 60; textFormat: Text.PlainText; text: row.service.state || ""; opacity: 0.7 }
+                Label { visible: view.width >= 640; Layout.preferredWidth: 60; text: row.service.scope === "user" ? qsTr("yours") : qsTr("system"); opacity: 0.5 }
+                Label { visible: view.width >= 540; Layout.preferredWidth: 60; textFormat: Text.PlainText; text: row.service.state || ""; opacity: 0.7 }
                 Label {
+                    visible: view.width >= 460
                     Layout.preferredWidth: 66
                     horizontalAlignment: Text.AlignRight
                     text: row.service.memory > 0 ? view.format.bytes(row.service.memory) : "·"
                     opacity: row.service.memory > 0 ? 1 : 0.3
                 }
                 Row {
-                    Layout.preferredWidth: 132
+                    // Narrow, the buttons are their symbols.
+                    readonly property bool symbols: view.width < 540
+                    Layout.preferredWidth: symbols ? 60 : backend.compact ? 132 : 148
                     layoutDirection: Qt.RightToLeft
                     spacing: 4
                     ActionButton {
                         implicitHeight: row.height - 6
-                        text: row.running ? qsTr("Stop") : qsTr("Start")
+                        readonly property string word: row.running ? qsTr("Stop") : qsTr("Start")
+                        text: parent.symbols ? (row.running ? "\uf04d" : "\uf04b") : word
+                        tip: parent.symbols ? word : ""
+                        implicitWidth: parent.symbols ? 28 : implicitContent
+                        centered: parent.symbols
                         onClicked: view.act(row.service, row.running ? "stop" : "start")
                     }
                     ActionButton {
                         visible: row.running
                         implicitHeight: row.height - 6
-                        text: qsTr("Restart")
+                        text: parent.symbols ? "\uf01e" : qsTr("Restart")
+                        tip: parent.symbols ? qsTr("Restart") : ""
+                        implicitWidth: parent.symbols ? 28 : implicitContent
+                        centered: parent.symbols
                         onClicked: view.act(row.service, "restart")
                     }
                 }

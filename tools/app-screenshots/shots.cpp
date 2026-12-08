@@ -1,5 +1,8 @@
 // Draws GomaTask's screens for its listing, fed an invented computer.
 // gomatask_shots WORK THEME_DIRECTORY OUT scene...
+//
+// With SHOTS_SIZES="480x900,1280x800" it draws every scene at each size instead,
+// and says what is broken about the layout there (see tools/app-screenshots/sweep.sh).
 
 #include <QGuiApplication>
 #include <QDir>
@@ -13,11 +16,13 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 
+#include "../../tests/layout_check.h"
 #include "appinfo.h"
 #include "backend.h"
 #include "theme.h"
 #include "translator.h"
 #include "units.h"
+#include "warnings.h"
 
 namespace {
 
@@ -87,7 +92,7 @@ int main(int argc, char *argv[]) {
     options.sysfsGpu = false;
     options.interval = 0;
     options.settings = work + "/settings.ini";
-    options.shared.clear();
+    options.shared = work + "/warnings.json";
     options.records = work + "/records";
     options.hypr = work + "/hypr";
 
@@ -95,13 +100,29 @@ int main(int argc, char *argv[]) {
     app.installTranslator(&translator);
     Theme theme(themes, nullptr, work + "/hyprctl", work + "/no-events");
     Backend backend(options);
-    Units units;
+    // The awkward computer of a layout check brings its own services.
+    Units::Options unitOptions;
+    if (QFile::exists(work + "/systemctl")) {
+        unitOptions.systemctl = work + "/systemctl";
+        unitOptions.userAutostart = work + "/autostart";
+        unitOptions.systemAutostart = "/nowhere";
+    }
+    Units units(unitOptions);
 
     backend.refresh(); // starts the stand-in tools
     wait(800);
     for (const QJsonValue &reading : readings) {
         backend.apply(snapshot(processes, reading.toObject()));
         wait(25);
+    }
+
+    const QStringList sizes = qEnvironmentVariable("SHOTS_SIZES").split(',', Qt::SkipEmptyParts);
+    if (!sizes.isEmpty()) { // a warning, so the banner takes its room too
+        QVariantList hogs;
+        for (const Row &row : backend.processes()->rows())
+            if (row.name == "Blender" || row.name == "Firefox")
+                hogs << QVariantMap{{"key", row.id}, {"process", row.name}, {"kind", "memory"}, {"value", 1e11}, {"seconds", 5400}};
+        warnings::write(options.shared, hogs);
     }
 
     QQmlApplicationEngine engine;
@@ -120,19 +141,20 @@ int main(int argc, char *argv[]) {
     int step = 0;
     for (int i = 4; i < argc; ++i) {
         const QString scene = argv[i];
-        const bool dialog = scene == "lookup" || scene == "settings";
-        window->setProperty("view", scene == "processes" || dialog ? QString() : scene);
+        const bool dialog = scene == "lookup" || scene == "settings" || scene == "help" || scene == "runner";
+        const bool drawer = scene == "drawer";
+        window->setProperty("view", scene == "processes" || dialog || drawer ? QString() : scene);
         backend.setTab(window->property("view").toString());
         for (int k = 0; k < 3; ++k) {
             backend.apply(snapshot(processes, readings[readings.size() - 3 + k].toObject()));
             wait(150);
         }
-        if (scene == "processes") {
+        if (scene == "processes" || drawer) {
             for (const Row &row : backend.processes()->rows())
                 if (row.name == "Firefox")
                     backend.select(row.id);
         }
-        QObject *open = dialog ? child(scene == "lookup" ? "lookup" : "settings") : nullptr;
+        QObject *open = dialog ? child(qPrintable(scene)) : nullptr;
         if (open) {
             QMetaObject::invokeMethod(open, "open");
             wait(400);
@@ -144,7 +166,22 @@ int main(int argc, char *argv[]) {
             open->setProperty("answer", QVariantMap{{"results", results}, {"message", ""}, {"more", false}});
         }
         wait(900);
-        window->grabWindow().save(out + '/' + scene + ".png");
+        if (sizes.isEmpty())
+            window->grabWindow().save(out + '/' + scene + ".png");
+        for (const QString &size : sizes) {
+            window->setMinimumSize(QSize(1, 1));
+            window->resize(size.section('x', 0, 0).toInt(), size.section('x', 1).toInt());
+            wait(350);
+            if (drawer) { // a change of width puts it away
+                window->setProperty("drawer", true);
+                wait(350);
+            }
+            window->grabWindow().save(out + '/' + scene + '-' + size + ".png");
+            auto *content = open ? open->property("contentItem").value<QQuickItem *>() : nullptr;
+            for (const QString &fault : layout::faults(window, content ? content->parentItem() : nullptr))
+                printf("%s %s: %s\n", qPrintable(scene), qPrintable(size), qPrintable(fault));
+            fflush(stdout);
+        }
         if (open) {
             QMetaObject::invokeMethod(open, "close");
             wait(400);

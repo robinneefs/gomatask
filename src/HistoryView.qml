@@ -15,6 +15,7 @@ Item {
 
     readonly property var points: record.points || []
     readonly property int gap: backend.pad
+    readonly property bool narrow: width < 760
     readonly property real marked: hovered >= 0 ? hovered : picked
     // The point nearest the pointer or the picked time, else the latest.
     readonly property var shown: {
@@ -126,13 +127,15 @@ Item {
         clip: true
         ScrollBar.vertical: ThinScrollBar {}
 
-        RowLayout {
+        GridLayout {
             id: page
             x: view.gap
             y: view.gap
             width: flick.width - view.gap * 2
             height: Math.max(implicitHeight, flick.height - view.gap * 2)
-            spacing: view.gap
+            columns: view.narrow ? 1 : 2
+            columnSpacing: view.gap
+            rowSpacing: view.gap
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -180,11 +183,12 @@ Item {
             }
 
             ColumnLayout {
-                Layout.preferredWidth: 290
-                Layout.maximumWidth: 290
-                Layout.fillHeight: true
-                // Ends level with the last chart, above the times.
-                Layout.bottomMargin: times.height + view.gap
+                Layout.fillWidth: view.narrow
+                Layout.preferredWidth: view.narrow ? -1 : 290
+                Layout.maximumWidth: view.narrow ? Number.POSITIVE_INFINITY : 290
+                Layout.fillHeight: !view.narrow
+                // Beside the charts, it ends level with the last one, above the times.
+                Layout.bottomMargin: view.narrow ? 0 : times.height + view.gap
                 spacing: view.gap
 
                 Panel {

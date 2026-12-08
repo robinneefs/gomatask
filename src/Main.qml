@@ -7,8 +7,8 @@ ApplicationWindow {
     id: win
     width: 1280
     height: 820
-    minimumWidth: 720
-    minimumHeight: 520
+    minimumWidth: 360
+    minimumHeight: 480
     visible: true
     title: "GomaTask"
     color: theme.background
@@ -52,6 +52,11 @@ ApplicationWindow {
     function step(by) { openView(tabs[(tabs.indexOf(view) + by + tabs.length) % tabs.length]) }
 
     readonly property bool wide: width >= 1000
+    // As the window narrows: the tabs take more rows, then the toolbar does.
+    readonly property bool stacked: width < 860
+    readonly property bool phone: width < 700
+    // Where the tall cards would not fit, they are the short strips.
+    readonly property bool brief: compact || stacked || height < 650 || width < 1100
     // In a narrow window the details slide out over the list when asked for.
     property bool drawer: false
     onWideChanged: drawer = false
@@ -72,11 +77,12 @@ ApplicationWindow {
     readonly property int pidWidth: compact && listWidth >= 640 ? 58 : 0
     readonly property int userWidth: compact && listWidth >= 900 ? 66 : 0
     readonly property int threadsWidth: compact && listWidth >= 780 ? 56 : 0
-    readonly property int cpuWidth: compact ? 92 : 150
+    readonly property bool bars: listWidth >= (compact ? 540 : 680) // the little CPU meters
+    readonly property int cpuWidth: !bars ? (compact ? 48 : 62) : compact ? 92 : 150
     readonly property int memoryWidth: compact ? 66 : 90
     readonly property int vramWidth: compact && listWidth >= 720 ? 62 : 0
-    readonly property int gpuWidth: compact ? 40 : 60
-    readonly property int diskWidth: listWidth >= (compact ? 560 : 560) ? (compact ? 74 : 100) : 0
+    readonly property int gpuWidth: listWidth < (compact ? 460 : 560) ? 0 : compact ? 40 : 60
+    readonly property int diskWidth: listWidth >= (compact ? 560 : 700) ? (compact ? 74 : 100) : 0
 
     QtObject {
         id: fmt
@@ -90,6 +96,8 @@ ApplicationWindow {
             return number((value || 0) / 1024, 0) + " KB"
         }
         function rate(value) { return number((value || 0) / 1048576, 1) + " MB/s" }
+        // For the cards: no decimal once there are three figures before it.
+        function speed(value) { return number(value / 1048576, value < 104857600 ? 1 : 0) }
         function percent(value) { return number(value, 1) + "%" }
         function duration(seconds) {
             const minutes = Math.floor((seconds || 0) / 60)
@@ -209,20 +217,25 @@ ApplicationWindow {
                 implicitHeight: strip.implicitHeight + backend.pad * 2
                 color: win.band
 
-                RowLayout {
+                GridLayout {
                     id: strip
                     x: backend.pad
                     y: backend.pad
                     width: parent.width - backend.pad * 2
-                    spacing: backend.pad
+                    readonly property int gap: win.stacked ? 8 : backend.pad
+                    columns: !win.stacked ? 9 : win.width < 660 ? 3 : 6
+                    columnSpacing: gap
+                    rowSpacing: gap
+                    uniformCellWidths: win.stacked
 
                     // The overview, under the app's own icon.
                     Rectangle {
                         id: home
                         objectName: "tab-overview"
                         readonly property bool current: win.view === "overview"
-                        Layout.preferredWidth: win.width < 860 ? 34 : 52
-                        Layout.preferredHeight: win.compact ? 56 : 132
+                        visible: !win.stacked
+                        Layout.preferredWidth: 52
+                        Layout.preferredHeight: win.brief ? 56 : 132
                         radius: Math.min(8, theme.radius)
                         color: current ? Qt.tint(theme.background, Qt.alpha(theme.accent, 0.2)) : theme.background
                         border.color: current ? Qt.alpha(theme.accent, 0.75) : Qt.alpha(theme.foreground, homeHover.hovered ? 0.22 : 0.07)
@@ -249,6 +262,7 @@ ApplicationWindow {
                         }
                     }
                     Tile {
+                        compact: win.brief
                         objectName: "tab-processes"
                         title: qsTr("PROCESSES")
                         tint: theme.accent
@@ -260,6 +274,7 @@ ApplicationWindow {
                         note: win.stats.busiest ? qsTr("Busiest: %1").arg(win.stats.busiest) : ""
                     }
                     Tile {
+                        compact: win.brief
                         title: "CPU"
                         objectName: "tab-cpu"
                         current: win.view === "cpu"
@@ -272,6 +287,7 @@ ApplicationWindow {
                         values: win.history.cpu || []
                     }
                     Tile {
+                        compact: win.brief
                         title: qsTr("MEMORY")
                         objectName: "tab-memory"
                         current: win.view === "memory"
@@ -283,6 +299,7 @@ ApplicationWindow {
                         values: win.history.memory || []
                     }
                     Tile {
+                        compact: win.brief
                         title: "GPU"
                         objectName: "tab-gpu"
                         current: win.view === "gpu"
@@ -296,55 +313,68 @@ ApplicationWindow {
                         values: win.history.gpu || []
                     }
                     Tile {
+                        compact: win.brief
                         title: qsTr("DISK")
                         objectName: "tab-disk"
                         current: win.view === "disk"
                         onClicked: win.openView("disk")
                         unit: "MB/s"
                         tint: theme.colors.yellow || theme.accent
-                        value: fmt.number(((win.stats.diskRead || 0) + (win.stats.diskWrite || 0)) / 1048576, 1)
+                        value: fmt.speed((win.stats.diskRead || 0) + (win.stats.diskWrite || 0))
                         detail: qsTr("%1% full").arg(fmt.number(win.stats.diskFull, 0))
                         values: win.history.disk || []
                         maximum: Math.max(5242880, ...(win.history.disk || []))
                     }
                     Tile {
+                        compact: win.brief
                         title: qsTr("NETWORK")
                         objectName: "tab-network"
                         current: win.view === "network"
                         onClicked: win.openView("network")
                         unit: "MB/s"
                         tint: theme.colors.cyan || theme.accent
-                        value: fmt.number((win.stats.netDown || 0) / 1048576, 1)
+                        value: fmt.speed(win.stats.netDown || 0)
                         detail: qsTr("down · %1 up").arg(fmt.number((win.stats.netUp || 0) / 1048576, 1))
                         values: win.history.network || []
                         maximum: Math.max(1048576, ...(win.history.network || []))
                     }
                     Rectangle {
+                        visible: !win.stacked
                         implicitWidth: 1
-                        implicitHeight: win.compact ? 56 : 132
+                        implicitHeight: win.brief ? 56 : 132
                         color: win.line
                     }
-                    ColumnLayout {
-                        Layout.preferredWidth: win.compact ? 100 : 128
-                        Layout.maximumWidth: Layout.preferredWidth
+                    // The other tabs: a column beside the cards, or a row under them.
+                    GridLayout {
+                        Layout.columnSpan: win.stacked ? strip.columns : 1
+                        Layout.fillWidth: win.stacked
+                        Layout.preferredWidth: win.stacked ? -1 : win.brief ? 100 : 128
+                        Layout.maximumWidth: win.stacked ? Number.POSITIVE_INFINITY : win.brief ? 100 : 128
                         // As tall as a card; left to itself it takes the window.
                         Layout.fillHeight: false
-                        Layout.preferredHeight: win.compact ? 56 : 132
+                        Layout.preferredHeight: win.stacked ? 24 : win.brief ? 56 : 132
                         Layout.maximumHeight: Layout.preferredHeight
-                        spacing: 4
+                        columns: win.stacked ? 4 : 1
+                        columnSpacing: 4
+                        rowSpacing: 4
+                        uniformCellWidths: true
                         Repeater {
                             model: [
+                                // Beside the cards, the app's icon is the way to the overview.
+                                { key: "overview", label: qsTr("Overview") },
                                 { key: "history", label: qsTr("History") },
                                 { key: "startup", label: qsTr("Startup") },
                                 { key: "services", label: qsTr("Services") }
                             ]
                             ActionButton {
                                 required property var modelData
-                                objectName: "tab-" + modelData.key
+                                objectName: modelData.key === "overview" ? "button-overview" : "tab-" + modelData.key
+                                visible: modelData.key !== "overview" || win.stacked
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                implicitHeight: win.compact ? 16 : 30
-                                small: win.compact
+                                implicitWidth: 1
+                                implicitHeight: win.brief ? 16 : 30
+                                small: win.brief
                                 centered: true
                                 text: modelData.label
                                 checked: win.view === modelData.key
@@ -357,17 +387,22 @@ ApplicationWindow {
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: win.line }
 
             // What belongs to the open tab, with pause where it applies, and settings.
-            RowLayout {
+            GridLayout {
+                id: toolbar
                 Layout.fillWidth: true
                 Layout.topMargin: backend.pad
                 Layout.leftMargin: backend.pad
                 Layout.rightMargin: backend.pad
                 Layout.bottomMargin: backend.pad
-                spacing: 8
+                columnSpacing: 8
+                rowSpacing: 8
+                readonly property bool two: win.phone && win.listing
 
                 // A hardware tab says what it is looking at.
                 Label {
                     objectName: "viewTitle"
+                    Layout.row: 0
+                    Layout.column: 0
                     visible: !win.listing
                     Layout.preferredHeight: win.controlHeight
                     verticalAlignment: Text.AlignVCenter
@@ -377,9 +412,12 @@ ApplicationWindow {
                 }
                 Label {
                     visible: !win.listing && win.view !== "services"
+                    Layout.row: 0
+                    Layout.column: 1
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
-                    text: win.view === "cpu" ? backend.hardware.model || "" : win.view === "gpu" ? win.stats.gpuName || ""
+                    // Left out where there is no room to read it.
+                    text: win.width < 520 ? "" : win.view === "cpu" ? backend.hardware.model || "" : win.view === "gpu" ? win.stats.gpuName || ""
                         : win.view === "overview" ? qsTr("up %1").arg(fmt.duration(win.stats.uptime)) : ""
                     opacity: 0.55
                     elide: Text.ElideRight
@@ -387,6 +425,9 @@ ApplicationWindow {
 
                 Rectangle {
                     visible: win.listing || win.view === "services"
+                    Layout.row: 0
+                    Layout.column: 2
+                    Layout.columnSpan: 1
                     Layout.fillWidth: true
                     implicitHeight: win.controlHeight
                     radius: Math.min(5, theme.radius)
@@ -428,11 +469,15 @@ ApplicationWindow {
                         verticalAlignment: Text.AlignVCenter
                         visible: search.text === ""
                         text: win.view === "services" ? qsTr("Filter services") : qsTr("Filter by name, PID or command")
+                        elide: Text.ElideRight
                         opacity: 0.45
                     }
                 }
                 Row {
                     visible: win.listing
+                    Layout.row: toolbar.two ? 1 : 0
+                    Layout.column: toolbar.two ? 2 : 3
+                    Layout.columnSpan: toolbar.two ? 3 : 1
                     spacing: 2
                     Repeater {
                         model: [
@@ -449,41 +494,51 @@ ApplicationWindow {
                         }
                     }
                 }
-                ActionButton {
-                    objectName: "pauseButton"
-                    visible: win.pausable
-                    implicitWidth: win.compact ? 124 : 144
-                    implicitHeight: win.controlHeight
-                    text: backend.paused ? "\uf04b  " + qsTr("Paused") : "\uf04c  " + qsTr("Pause")
-                    keys: "Space"
-                    checked: backend.paused
-                    onClicked: backend.paused = !backend.paused
-                }
-                ActionButton {
-                    objectName: "findButton"
-                    implicitWidth: win.controlHeight
-                    implicitHeight: win.controlHeight
-                    text: "\uf1e6"
-                    tip: qsTr("What is using a port or file?") + "  Ctrl L"
-                    centered: true
-                    onClicked: lookup.open()
-                }
-                ActionButton {
-                    objectName: "runButton"
-                    implicitWidth: win.controlHeight
-                    implicitHeight: win.controlHeight
-                    text: "\uf120"
-                    tip: qsTr("Run a command") + "  Ctrl R"
-                    centered: true
-                    onClicked: runner.open()
-                }
-                ActionButton {
-                    objectName: "settingsButton"
-                    implicitWidth: win.controlHeight
-                    implicitHeight: win.controlHeight
-                    text: "\uf013"
-                    centered: true
-                    onClicked: settings.open()
+                RowLayout {
+                    Layout.row: 0
+                    Layout.column: 4
+                    Layout.alignment: Qt.AlignRight
+                    spacing: 8
+                    ActionButton {
+                        objectName: "pauseButton"
+                        visible: win.pausable
+                        // Narrow, only its symbol.
+                        readonly property bool symbol: win.width < 600
+                        implicitWidth: symbol ? win.controlHeight : win.compact ? 124 : 144
+                        implicitHeight: win.controlHeight
+                        text: symbol ? (backend.paused ? "\uf04b" : "\uf04c") : backend.paused ? "\uf04b  " + qsTr("Paused") : "\uf04c  " + qsTr("Pause")
+                        keys: symbol ? "" : "Space"
+                        centered: symbol
+                        tip: symbol ? qsTr("Pause") + "  Space" : ""
+                        checked: backend.paused
+                        onClicked: backend.paused = !backend.paused
+                    }
+                    ActionButton {
+                        objectName: "findButton"
+                        implicitWidth: win.controlHeight
+                        implicitHeight: win.controlHeight
+                        text: "\uf1e6"
+                        tip: qsTr("What is using a port or file?") + "  Ctrl L"
+                        centered: true
+                        onClicked: lookup.open()
+                    }
+                    ActionButton {
+                        objectName: "runButton"
+                        implicitWidth: win.controlHeight
+                        implicitHeight: win.controlHeight
+                        text: "\uf120"
+                        tip: qsTr("Run a command") + "  Ctrl R"
+                        centered: true
+                        onClicked: runner.open()
+                    }
+                    ActionButton {
+                        objectName: "settingsButton"
+                        implicitWidth: win.controlHeight
+                        implicitHeight: win.controlHeight
+                        text: "\uf013"
+                        centered: true
+                        onClicked: settings.open()
+                    }
                 }
             }
 
@@ -583,7 +638,7 @@ ApplicationWindow {
                         Heading { key: "cpu"; title: "CPU"; Layout.preferredWidth: win.cpuWidth }
                         Heading { key: "memory"; title: qsTr("Memory"); Layout.preferredWidth: win.memoryWidth }
                         Heading { key: "vram"; title: "VRAM"; Layout.preferredWidth: win.vramWidth; visible: win.vramWidth > 0 }
-                        Heading { key: "gpu"; title: "GPU"; Layout.preferredWidth: win.gpuWidth }
+                        Heading { key: "gpu"; title: "GPU"; Layout.preferredWidth: win.gpuWidth; visible: win.gpuWidth > 0 }
                         Heading { key: "disk"; title: qsTr("Disk"); Layout.preferredWidth: win.diskWidth; visible: win.diskWidth > 0 }
                     }
                     Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: win.line }
@@ -736,6 +791,7 @@ ApplicationWindow {
                                     spacing: win.compact ? 6 : 10
                                     Item { Layout.fillWidth: true }
                                     Rectangle {
+                                        visible: win.bars
                                         implicitWidth: win.compact ? 40 : 64
                                         implicitHeight: 4
                                         radius: 2
@@ -768,6 +824,7 @@ ApplicationWindow {
                                 }
                                 Label {
                                     Layout.preferredWidth: win.gpuWidth
+                                    visible: win.gpuWidth > 0
                                     horizontalAlignment: Text.AlignRight
                                     text: row.gpu >= 0.5 ? fmt.number(row.gpu, 0) + "%" : "·"
                                     opacity: row.gpu >= 0.5 ? 1 : 0.25
@@ -810,7 +867,8 @@ ApplicationWindow {
                     Behavior on shown { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
                     visible: shown > 0
-                    width: Math.min(win.detailWidth + 30, parent.width - 120)
+                    // With too little list left to be worth showing, it takes all of it.
+                    width: win.width < 560 ? parent.width : Math.min(win.detailWidth + 30, parent.width - 120)
                     height: parent.height
                     x: win.rightToLeft ? (shown - 1) * width : parent.width - shown * width
                     clip: false
@@ -1055,6 +1113,7 @@ ApplicationWindow {
         objectName: "settings"
         anchors.centerIn: Overlay.overlay
         width: Math.min(420, win.width - 40)
+        height: Math.min(implicitHeight, win.height - 24)
         onClosed: list.forceActiveFocus()
     }
 
@@ -1062,6 +1121,7 @@ ApplicationWindow {
         id: help
         objectName: "help"
         anchors.centerIn: Overlay.overlay
+        width: Math.min(520, win.width - 24)
         modal: true
         focus: true
         padding: 24
@@ -1075,7 +1135,8 @@ ApplicationWindow {
         }
 
         ColumnLayout {
-            spacing: 8
+            width: help.availableWidth
+            spacing: win.phone ? 4 : 8
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
 
@@ -1101,9 +1162,9 @@ ApplicationWindow {
                 ]
                 delegate: RowLayout {
                     required property var modelData
-                    spacing: 24
+                    spacing: win.phone ? 12 : 24
                     Label { Layout.preferredWidth: 76; text: modelData.keys; color: theme.accent; font.bold: true }
-                    Label { text: modelData.action }
+                    Label { Layout.fillWidth: true; text: modelData.action; wrapMode: Text.Wrap }
                 }
             }
         }

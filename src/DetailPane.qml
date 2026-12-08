@@ -22,11 +22,20 @@ Rectangle {
 
     color: theme.colors.dark_background || Qt.darker(theme.background, 1.2)
 
-    ColumnLayout {
+    Flickable {
+        id: flick
         anchors.fill: parent
         anchors.margins: backend.pad
-        spacing: pane.compact ? 4 : 8
         visible: pane.has
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        contentHeight: all.height
+
+    ColumnLayout {
+        id: all
+        width: flick.width
+        height: Math.max(implicitHeight, flick.height)
+        spacing: pane.compact ? 4 : 8
 
         RowLayout {
             spacing: pane.compact ? 8 : 12
@@ -245,6 +254,8 @@ Rectangle {
             keys: "⇧ Del"
             onClicked: pane.act("kill", 0)
         }
+    }
+
     }
 
     Label {

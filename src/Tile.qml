@@ -18,10 +18,11 @@ Rectangle {
     property bool current: false
     signal clicked()
 
-    readonly property bool compact: backend.compact
+    property bool compact: backend.compact
     readonly property int edge: narrow ? 8 : backend.pad
     // Too little room beside the name: the number goes under it instead.
-    readonly property bool narrow: compact && width < 150
+    readonly property bool narrow: compact && (width < 150
+        || name.implicitWidth + bigger.implicitWidth + after.implicitWidth + 26 + backend.pad * 2 > width)
 
     Layout.fillWidth: true
     Layout.preferredWidth: 1
@@ -79,7 +80,10 @@ Rectangle {
         anchors.left: parent.left
         anchors.leftMargin: tile.edge
         y: tile.compact ? Math.round((tile.height - height) / 2) : tile.edge
-        width: (tile.compact && tile.graph && !tile.narrow ? parent.width * 0.68 : parent.width) - tile.edge - 4
+        // Beside a graph the lines keep to the left of it, but never so far that
+        // the name and number don't fit.
+        width: Math.min(parent.width - tile.edge - 4,
+                        tile.compact && tile.graph && !tile.narrow ? Math.max(head.implicitWidth, parent.width * 0.68 - tile.edge - 4) : parent.width)
         spacing: 0
 
         RowLayout {
@@ -87,6 +91,7 @@ Rectangle {
             spacing: tile.compact ? 5 : 7
             Rectangle { implicitWidth: tile.compact ? 6 : 7; implicitHeight: implicitWidth; radius: 4; color: tile.tint }
             Label {
+                id: name
                 Layout.fillWidth: !tile.compact || tile.narrow
                 text: tile.title
                 font.pixelSize: tile.compact ? 10 : 11
@@ -95,15 +100,22 @@ Rectangle {
                 opacity: tile.current ? 1 : 0.65
                 elide: Text.ElideRight
             }
-            Label { visible: tile.compact && !tile.narrow; text: tile.value; font.pixelSize: 14; font.weight: Font.DemiBold }
-            Label { visible: tile.compact && !tile.narrow; text: tile.unit; font.pixelSize: 10; opacity: 0.55 }
+            Label { id: bigger; visible: tile.compact && !tile.narrow; text: tile.value; font.pixelSize: 14; font.weight: Font.DemiBold }
+            Label { id: after; visible: tile.compact && !tile.narrow; text: tile.unit; font.pixelSize: 10; opacity: 0.55 }
             Item { visible: tile.compact && !tile.narrow; Layout.fillWidth: true }
         }
         RowLayout {
             visible: !tile.compact || tile.narrow
             Layout.topMargin: tile.narrow ? 2 : 4
             spacing: 3
-            Label { id: figure; text: tile.value; font.pixelSize: tile.narrow ? 15 : 28; font.weight: Font.DemiBold }
+            Label {
+                id: figure
+                text: tile.value
+                // A long number is set smaller rather than run out of the card.
+                font.pixelSize: tile.narrow ? 15 : large.advanceWidth + 45 > tile.width - tile.edge * 2 ? 20 : 28
+                font.weight: Font.DemiBold
+                TextMetrics { id: large; text: tile.value; font.family: figure.font.family; font.pixelSize: 28; font.weight: Font.DemiBold }
+            }
             Label {
                 // In the smallest cards a long unit goes before the number is cut.
                 visible: !tile.narrow || figure.implicitWidth + implicitWidth + 3 <= tile.width - tile.edge * 2

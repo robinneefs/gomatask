@@ -18,6 +18,7 @@
 
 #include <unistd.h>
 
+#include "layout_check.h"
 #include "backend.h"
 #include "grouping.h"
 #include "theme.h"
@@ -204,6 +205,37 @@ Snapshot sample(double alpha, double beta) {
         p.cpu = cpu;
         snapshot.processes << p;
     }
+    return snapshot;
+}
+
+// A computer that is awkward to lay out: many drives with long names, many
+// threads, long addresses and big numbers.
+Snapshot awkward() {
+    Snapshot snapshot = sample(100, 99.9);
+    snapshot.processes[0].name = "a-program-with-a-remarkably-long-name-indeed";
+    snapshot.processes[0].memory = qint64(1) << 40;
+    Totals &totals = snapshot.totals;
+    totals.cpu = 100;
+    totals.cpuTemperature = 100;
+    totals.cpuGHz = 5.55;
+    totals.memoryUsed = totals.memoryTotal = qint64(1) << 40;
+    totals.diskRead = totals.diskWrite = totals.netDown = totals.netUp = 5e9;
+
+    QVariantList threads, disks, volumes;
+    for (int i = 0; i < 28; ++i)
+        threads << QVariantMap{{"index", i}, {"efficiency", i >= 16}, {"usage", 100}};
+    for (const char *name : {"nvme0n1", "nvme1n1", "sda", "sdb", "sdc"})
+        disks << QVariantMap{{"name", name}, {"model", "Samsung SSD 970 EVO Plus 1TB"}, {"size", 1e12},
+                             {"temperature", 44}, {"read", 5e9}, {"write", 5e9}};
+    for (const char *path : {"/", "/run/media/somebody/Main Drive NVME 1TB"})
+        volumes << QVariantMap{{"path", path}, {"type", "btrfs"}, {"total", 1.9e12}, {"used", 1.8e12}};
+    const QVariantMap link{{"name", "tailscale0"}, {"physical", true}, {"connected", true},
+                           {"address", "fd7a:115c:a1e0:ab12:4843:cd96:6258:1234"}, {"speed", 10000},
+                           {"down", 5e9}, {"up", 5e9}, {"received", 1.8e13}, {"sent", 1.8e13}};
+    snapshot.hardware = QVariantMap{{"model", "AMD Ryzen 9 7950X3D 16-Core Processor"}, {"load", "28.41 27.03 26.76"},
+        {"threads", threads}, {"disks", disks}, {"volumes", volumes}, {"networks", QVariantList{link}},
+        {"memory", QVariantMap{{"total", 1.1e12}, {"used", 1.099e12}, {"available", 1e9}, {"cached", 5e8},
+                               {"swapTotal", 1.6e10}, {"swapUsed", 1.6e10}}}};
     return snapshot;
 }
 
@@ -1169,6 +1201,48 @@ private slots:
         QTRY_VERIFY(!help->property("visible").toBool());
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCoreApplication::removeTranslator(&translator);
+    }
+
+    // Tiled, a window can be any width. tools/app-screenshots/sweep.sh looks at
+    // many more sizes, with pictures.
+    void nothingOverlapsAtAnyWidth() {
+        QTemporaryDir dir;
+        Translator translator(dir.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+        Backend backend(offline());
+        for (int i = 0; i < 3; ++i)
+            backend.apply(awkward());
+        Units units(noUnits());
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("units", &units);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+
+        QStringList faults;
+        for (const bool compact : {true, false}) {
+            backend.setCompact(compact);
+            for (const char *view : {"overview", "", "cpu", "memory", "disk", "network", "history", "startup", "services"}) {
+                window->setProperty("view", view);
+                backend.setTab(view);
+                backend.apply(awkward());
+                for (const QSize size : {QSize(360, 480), QSize(480, 900), QSize(700, 600), QSize(960, 700),
+                                         QSize(1100, 800), QSize(1900, 1000)}) {
+                    window->resize(size);
+                    QTest::qWait(60);
+                    for (const QString &fault : layout::faults(window))
+                        faults << QString("%1 %2 %3x%4: %5").arg(compact ? "compact" : "roomy", *view ? view : "processes")
+                                      .arg(size.width()).arg(size.height()).arg(fault);
+                }
+            }
+        }
+        QVERIFY2(faults.isEmpty(), qPrintable(faults.mid(0, 20).join('\n')));
         QCoreApplication::removeTranslator(&translator);
     }
 };

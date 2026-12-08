@@ -81,7 +81,8 @@ Dialog {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.margins: 12
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
                     spacing: 12
                     AppIcon { implicitWidth: 22; implicitHeight: 22; icon: row.hit.icon || ""; name: row.hit.name || "" }
                     ColumnLayout {

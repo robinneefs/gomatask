@@ -14,6 +14,8 @@ Item {
     readonly property var history: backend.history
     readonly property bool compact: backend.compact
     readonly property int gap: backend.pad
+    // Too narrow for two things side by side: everything goes below each other.
+    readonly property bool narrow: width < 700
     readonly property color blue: theme.colors.blue || theme.accent
     readonly property color magenta: theme.colors.magenta || theme.accent
     readonly property color green: theme.colors.green || theme.accent
@@ -153,8 +155,10 @@ Item {
             readonly property var threads: view.hardware.threads || []
             readonly property bool hybrid: threads.some(t => t.efficiency)
 
-            RowLayout {
-                spacing: view.gap
+            GridLayout {
+                columns: view.narrow ? 1 : 2
+                columnSpacing: view.gap
+                rowSpacing: view.gap
                 Chart {
                     title: qsTr("ALL THREADS")
                     note: view.format.percent(view.stats.cpu || 0)
@@ -163,9 +167,9 @@ Item {
                     key: "cpu"
                 }
                 Panel {
-                    Layout.fillWidth: false
-                    Layout.preferredWidth: 280
-                    Layout.fillHeight: true
+                    Layout.fillWidth: view.narrow
+                    Layout.preferredWidth: view.narrow ? -1 : 280
+                    Layout.fillHeight: !view.narrow
                     title: qsTr("NOW")
                     tint: view.blue
                     words: true
@@ -307,8 +311,11 @@ Item {
                     value: info.swapTotal > 0 ? view.format.bytes(info.swapUsed) + " / " + view.format.bytes(info.swapTotal) : "—"
                 }
             }
-            RowLayout {
-                spacing: view.gap
+            GridLayout {
+                columns: view.narrow ? 1 : 2
+                columnSpacing: view.gap
+                rowSpacing: view.gap
+                uniformCellWidths: true
                 Chart { title: qsTr("IN USE"); note: view.format.bytes(info.used); tint: view.magenta; values: view.history.memory || []; total: info.total || 0; key: "memory" }
                 Leaders { title: qsTr("BIGGEST APPS"); tint: view.magenta; apps: view.hardware.topMemory || []; Layout.preferredWidth: 1; Layout.fillHeight: true }
             }
@@ -325,7 +332,7 @@ Item {
             GridLayout {
                 visible: view.stats.hasGpu === true
                 Layout.fillWidth: true
-                columns: 2
+                columns: view.narrow ? 1 : 2
                 columnSpacing: view.gap
                 rowSpacing: view.gap
                 uniformCellWidths: true
@@ -352,10 +359,13 @@ Item {
                 }
                 Chart { visible: view.stats.gpuTemperature >= 0; title: qsTr("TEMPERATURE"); note: view.format.number(view.stats.gpuTemperature, 0) + " °C"; tint: theme.colors.red || theme.accent; values: view.past("gpuTemperature"); unit: "temperature"; key: "gpuTemperature" }
             }
-            RowLayout {
+            GridLayout {
                 visible: view.stats.hasGpu === true
                 Layout.fillHeight: false
-                spacing: view.gap
+                columns: view.narrow ? 1 : 2
+                columnSpacing: view.gap
+                rowSpacing: view.gap
+                uniformCellWidths: true
                 Panel {
                     title: qsTr("NOW")
                     tint: view.green
@@ -381,11 +391,11 @@ Item {
             readonly property var disks: view.hardware.disks || []
             readonly property var volumes: view.hardware.volumes || []
 
-            // Two side by side where there is room.
+            // Two side by side where each still has room for reading beside writing.
             GridLayout {
                 id: drives
                 Layout.fillWidth: true
-                columns: view.width >= 900 && disks.length > 1 ? 2 : 1
+                columns: view.width >= 1100 && disks.length > 1 ? 2 : 1
                 columnSpacing: view.gap
                 rowSpacing: view.gap
                 uniformCellWidths: true
@@ -404,9 +414,12 @@ Item {
                         // An odd one out takes the whole row.
                         Layout.columnSpan: drives.columns === 2 && index === disks.length - 1 && disks.length % 2 ? 2 : 1
 
-                        RowLayout {
+                        GridLayout {
                             Layout.fillHeight: true
-                            spacing: view.gap
+                            columns: drive.width >= 500 ? 2 : 1
+                            columnSpacing: view.gap
+                            rowSpacing: view.gap
+                            uniformCellWidths: true
                             Repeater {
                                 model: 2
                                 ColumnLayout {
@@ -492,11 +505,14 @@ Item {
                     fill: info.connected === true
                     Layout.fillHeight: info.connected === true
 
-                    RowLayout {
+                    GridLayout {
                         // A link that is down has nothing to plot.
                         visible: link.info.connected === true
                         Layout.fillHeight: true
-                        spacing: view.gap
+                        columns: link.width >= 500 ? 2 : 1
+                        columnSpacing: view.gap
+                        rowSpacing: view.gap
+                        uniformCellWidths: true
                         Repeater {
                             model: 2
                             ColumnLayout {

@@ -33,21 +33,24 @@ Dialog {
         property bool checked
         signal toggled()
         Layout.fillWidth: true
-        implicitHeight: 40
+        implicitHeight: Math.max(40, line.implicitHeight)
 
         RowLayout {
-            anchors.fill: parent
+            id: line
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
             spacing: 14
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 3
-                Label { text: row.title }
+                Label { Layout.fillWidth: true; text: row.title; wrapMode: Text.Wrap }
                 Label {
                     Layout.fillWidth: true
                     text: row.detail
                     font.pixelSize: 11
                     opacity: 0.55
-                    elide: Text.ElideRight
+                    wrapMode: Text.Wrap
                 }
             }
             ToggleMark { checked: row.checked }
@@ -59,12 +62,23 @@ Dialog {
         }
     }
 
-    contentItem: ColumnLayout {
-        spacing: 12
+    // Scrolls where the window is too short for all of it.
+    contentItem: Flickable {
+        id: flick
+        implicitHeight: all.implicitHeight
+        contentHeight: all.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
         focus: true
+        ScrollBar.vertical: ThinScrollBar {}
+        Keys.onSpacePressed: backend.compact = !backend.compact
+
+    ColumnLayout {
+        id: all
+        width: flick.width
+        spacing: 12
         LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
-        Keys.onSpacePressed: backend.compact = !backend.compact
 
         Label { text: qsTr("Settings"); font.pixelSize: 17 }
 
@@ -195,6 +209,7 @@ Dialog {
             keys: "Esc"
             onClicked: dialog.close()
         }
+    }
     }
     onOpened: contentItem.forceActiveFocus()
 }

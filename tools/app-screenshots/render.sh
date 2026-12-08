@@ -11,6 +11,6 @@ bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --ro-bind /etc /etc --
   --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 --proc /proc --dev /dev --tmpfs /tmp --tmpfs /home \
   --bind "$work" /work --ro-bind "$work/home" /home/alex --ro-bind "$root/build/gomatask_shots" /shots --bind "$out" /out \
   --clearenv --setenv HOME /home/alex --setenv XDG_RUNTIME_DIR /tmp --setenv PATH /usr/bin --setenv LANG en_US.UTF-8 --setenv XDG_CACHE_HOME /tmp \
-  --setenv QT_QPA_PLATFORM offscreen --setenv QT_SCALE_FACTOR 2 \
+  --setenv QT_QPA_PLATFORM offscreen --setenv QT_SCALE_FACTOR "${SHOTS_SCALE:-2}" --setenv SHOTS_SIZES "${SHOTS_SIZES:-}" \
   /shots /work /work/current /out "$@"
 rm -f "$work/current/theme/light.mode"

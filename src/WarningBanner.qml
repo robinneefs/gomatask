@@ -13,17 +13,21 @@ Rectangle {
     signal end(string key)
 
     visible: hog !== null
-    implicitHeight: backend.compact ? 30 : 42
+    readonly property bool wrapped: width < 560
+    readonly property int line: backend.compact ? 30 : 42
+    implicitHeight: wrapped ? line * 2 - 6 : line
     radius: Math.min(5, theme.radius)
     color: Qt.alpha(red, 0.12)
 
     Rectangle { anchors.left: parent.left; width: 3; height: parent.height; color: banner.red }
 
-    RowLayout {
+    GridLayout {
         anchors.fill: parent
         anchors.leftMargin: backend.pad
         anchors.rightMargin: 5
-        spacing: 8
+        columns: banner.wrapped ? 2 : 3
+        columnSpacing: 8
+        rowSpacing: 0
 
         Label { text: ""; color: banner.red }
         Label {
@@ -41,22 +45,28 @@ Rectangle {
                 return banner.hogs.length > 1 ? first + "  " + qsTr("+%1 more").arg(banner.hogs.length - 1) : first
             }
         }
-        ActionButton {
-            implicitHeight: banner.height - 10
-            text: qsTr("Show")
-            onClicked: banner.show(banner.hog.key)
-        }
-        ActionButton {
-            implicitHeight: banner.height - 10
-            text: qsTr("Ignore")
-            onClicked: backend.ignore(banner.hog.process)
-        }
-        ActionButton {
-            implicitHeight: banner.height - 10
-            danger: true
-            solid: true
-            text: qsTr("End")
-            onClicked: banner.end(banner.hog.key)
+        Row {
+            Layout.row: banner.wrapped ? 1 : 0
+            Layout.column: banner.wrapped ? 1 : 2
+            Layout.alignment: Qt.AlignRight
+            spacing: 8
+            ActionButton {
+                implicitHeight: banner.line - 10
+                text: qsTr("Show")
+                onClicked: banner.show(banner.hog.key)
+            }
+            ActionButton {
+                implicitHeight: banner.line - 10
+                text: qsTr("Ignore")
+                onClicked: backend.ignore(banner.hog.process)
+            }
+            ActionButton {
+                implicitHeight: banner.line - 10
+                danger: true
+                solid: true
+                text: qsTr("End")
+                onClicked: banner.end(banner.hog.key)
+            }
         }
     }
 }

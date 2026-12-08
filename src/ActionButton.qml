@@ -21,7 +21,8 @@ Rectangle {
                                  : danger ? red : checked ? theme.accent : theme.foreground
 
     implicitHeight: 34
-    implicitWidth: label.implicitWidth + (keys ? hint.width + 40 : 28)
+    readonly property real implicitContent: label.implicitWidth + (keys ? hint.width + 40 : 28)
+    implicitWidth: implicitContent
     radius: Math.min(5, theme.radius)
     opacity: enabled ? 1 : 0.35
     color: filled ? red
