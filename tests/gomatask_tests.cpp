@@ -1119,6 +1119,25 @@ private slots:
         click("tab-processes");
         QCOMPARE(window->property("view").toString(), QString());
 
+        // A right click on a second app moves the menu to it, with no click between.
+        {
+            auto *rows = item(window->contentItem(), "list");
+            auto *menu = window->findChild<QObject *>("rowMenu");
+            QVERIFY(rows && menu && rows->property("count").toInt() >= 2);
+            const int height = window->property("rowHeight").toInt();
+            const QPoint first = rows->mapToScene(QPointF(80, height * 0.5)).toPoint();
+            auto named = [menu] { return menu->property("info").toMap().value("name").toString(); };
+            QTest::mouseClick(window, Qt::RightButton, {}, first);
+            QTRY_VERIFY(menu->property("visible").toBool());
+            const QString one = named();
+            // Clear of the menu, which a test's pointer opens in the corner.
+            QTest::mouseClick(window, Qt::RightButton, {}, rows->mapToScene(QPointF(500, height * 1.5 + 2)).toPoint());
+            QTest::qWait(300);
+            QTRY_VERIFY(menu->property("visible").toBool() && named() != one);
+            QMetaObject::invokeMethod(menu, "close");
+            QTRY_VERIFY(!menu->property("visible").toBool());
+        }
+
         // Narrow, a click on an app slides its details out; again, or Esc, puts them away.
         {
             const QSize before = window->size();

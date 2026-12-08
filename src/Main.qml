@@ -123,7 +123,10 @@ ApplicationWindow {
 
     // For a right click, or the Menu key on the selected row.
     function openMenu(item) {
-        if (asking || !rowMenu.openFor()) return
+        // A menu already open moves to the new row; a dialog keeps its place.
+        if (confirm.visible || settings.visible || question.visible || runner.visible || lookup.visible) return
+        if (rowMenu.visible) rowMenu.close()
+        if (!rowMenu.openFor()) return
         if (item) {
             rowMenu.popup()
         } else {
@@ -1001,6 +1004,26 @@ ApplicationWindow {
         anchors.centerIn: Overlay.overlay
         width: Math.min(440, win.width - 40)
         onClosed: list.forceActiveFocus()
+    }
+
+    // An open menu keeps clicks from the list, so this catches them: a right
+    // click on another app moves the menu there, anything else closes it.
+    MouseArea {
+        parent: Overlay.overlay
+        anchors.fill: parent
+        z: -1
+        visible: rowMenu.visible
+        acceptedButtons: Qt.AllButtons
+        onPressed: mouse => {
+            rowMenu.close()
+            if (mouse.button !== Qt.RightButton || !win.listing) return
+            const at = mapToItem(list, mouse.x, mouse.y)
+            if (at.x < 0 || at.y < 0 || at.x > list.width || at.y > list.height) return
+            const row = list.itemAt(at.x + list.contentX, at.y + list.contentY)
+            if (!row) return
+            backend.selectedId = row.rowId
+            win.openMenu(row)
+        }
     }
 
     RowMenu {
