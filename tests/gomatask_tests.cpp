@@ -1119,6 +1119,29 @@ private slots:
         click("tab-processes");
         QCOMPARE(window->property("view").toString(), QString());
 
+        // Narrow, a click on an app slides its details out; again, or Esc, puts them away.
+        {
+            const QSize before = window->size();
+            window->resize(760, 700);
+            QTRY_VERIFY(!window->property("wide").toBool());
+            auto *rows = item(window->contentItem(), "list");
+            auto *drawer = item(window->contentItem(), "drawer");
+            QVERIFY(rows && drawer && !drawer->isVisible());
+            const QPoint first = rows->mapToScene(QPointF(80, 12)).toPoint();
+            QTest::qWait(50);
+            QTest::mouseClick(window, Qt::LeftButton, {}, first);
+            QTRY_VERIFY(window->property("drawer").toBool() && drawer->isVisible());
+            QTest::qWait(400);
+            QTest::mouseClick(window, Qt::LeftButton, {}, first);
+            QTRY_VERIFY(!window->property("drawer").toBool());
+            QTest::qWait(400);
+            QTest::mouseClick(window, Qt::LeftButton, {}, first);
+            QTRY_VERIFY(window->property("drawer").toBool());
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTRY_VERIFY(!drawer->isVisible());
+            window->resize(before);
+        }
+
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');
         QTRY_VERIFY(help->property("opened").toBool());

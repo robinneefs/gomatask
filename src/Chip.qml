@@ -33,8 +33,8 @@ Rectangle {
         enter: null
         exit: null
         background: Rectangle {
-            color: theme.colors.dark_background || theme.background
-            border.color: theme.colors.selection || Qt.alpha(theme.foreground, 0.2)
+            color: Qt.tint(theme.background, Qt.alpha(theme.foreground, 0.08))
+            border.color: Qt.alpha(theme.foreground, 0.22)
             radius: theme.radius
         }
         Repeater {
@@ -46,9 +46,10 @@ Rectangle {
                 implicitHeight: 24
                 padding: 0
                 indicator: null
+                HoverHandler { id: aim; cursorShape: Qt.PointingHandCursor }
                 background: Rectangle {
                     radius: Math.min(4, theme.radius)
-                    color: entry.highlighted ? Qt.alpha(theme.accent, 0.18) : "transparent"
+                    color: entry.highlighted || aim.hovered ? Qt.alpha(theme.accent, 0.3) : "transparent"
                 }
                 contentItem: Label {
                     leftPadding: 10

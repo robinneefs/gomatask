@@ -19,7 +19,7 @@ Rectangle {
     signal clicked()
 
     readonly property bool compact: backend.compact
-    readonly property int edge: backend.pad
+    readonly property int edge: narrow ? 8 : backend.pad
     // Too little room beside the name: the number goes under it instead.
     readonly property bool narrow: compact && width < 150
 
@@ -103,8 +103,15 @@ Rectangle {
             visible: !tile.compact || tile.narrow
             Layout.topMargin: tile.narrow ? 2 : 4
             spacing: 3
-            Label { text: tile.value; font.pixelSize: tile.narrow ? 15 : 28; font.weight: Font.DemiBold }
-            Label { text: tile.unit; font.pixelSize: 13; opacity: 0.55; Layout.alignment: Qt.AlignBaseline }
+            Label { id: figure; text: tile.value; font.pixelSize: tile.narrow ? 15 : 28; font.weight: Font.DemiBold }
+            Label {
+                // In the smallest cards a long unit goes before the number is cut.
+                visible: !tile.narrow || figure.implicitWidth + implicitWidth + 3 <= tile.width - tile.edge * 2
+                text: tile.unit
+                font.pixelSize: tile.narrow ? 10 : 13
+                opacity: 0.55
+                Layout.alignment: Qt.AlignBaseline
+            }
             Item { Layout.fillWidth: true }
         }
         Label {

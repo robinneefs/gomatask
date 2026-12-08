@@ -9,6 +9,10 @@ Rectangle {
     property var info: backend.selected
     // action, and the pid of one process in the app, or 0 for all of it.
     signal act(string action, int pid)
+    property bool closable: false // slid out over the list, in a narrow window
+    signal closed()
+    // Very short: the graph and command give way to the buttons.
+    readonly property bool tiny: closable && height < 470
 
     // A short window gets the tight layout too, or the buttons fall off it.
     readonly property bool compact: backend.compact || height < 600
@@ -46,9 +50,21 @@ Rectangle {
                     elide: Text.ElideRight
                 }
             }
+            ActionButton {
+                objectName: "closeDetails"
+                visible: pane.closable
+                Layout.alignment: Qt.AlignTop
+                implicitWidth: 26
+                implicitHeight: 26
+                centered: true
+                text: "✕"
+                tip: qsTr("Hide")
+                onClicked: pane.closed()
+            }
         }
         Label {
             Layout.fillWidth: true
+            visible: !pane.tiny
             textFormat: Text.PlainText
             text: pane.info.command || ""
             font.pixelSize: pane.small
@@ -58,6 +74,7 @@ Rectangle {
             elide: Text.ElideRight
         }
         RowLayout {
+            visible: !pane.tiny
             Layout.topMargin: pane.compact ? 2 : 6
             Label { text: qsTr("CPU, last 2 minutes"); font.pixelSize: pane.small; opacity: 0.55; Layout.fillWidth: true }
             Value {
@@ -68,6 +85,7 @@ Rectangle {
         }
         // Follows the readings, so a quiet app still shows its shape.
         Plot {
+            visible: !pane.tiny
             Layout.fillWidth: true
             Layout.fillHeight: false
             Layout.preferredHeight: pane.compact ? 44 : 64

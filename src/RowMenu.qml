@@ -25,8 +25,9 @@ Menu {
     enter: null
     exit: null
     background: Rectangle {
-        color: theme.colors.dark_background || theme.background
-        border.color: theme.colors.selection || Qt.alpha(theme.foreground, 0.2)
+        // A step lighter than the window, so it reads as lying on top of it.
+        color: Qt.tint(theme.background, Qt.alpha(theme.foreground, 0.08))
+        border.color: Qt.alpha(theme.foreground, 0.22)
         radius: theme.radius
     }
 
@@ -41,9 +42,18 @@ Menu {
         padding: 0
         indicator: null
         arrow: null
+        readonly property bool aimed: enabled && (highlighted || over.hovered)
+        HoverHandler { id: over; cursorShape: entry.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor }
         background: Rectangle {
             radius: Math.min(4, theme.radius)
-            color: entry.highlighted ? Qt.alpha(entry.danger ? root.red : theme.accent, 0.18) : "transparent"
+            color: entry.aimed ? Qt.alpha(entry.danger ? root.red : theme.accent, 0.3) : "transparent"
+            Rectangle {
+                visible: entry.aimed
+                width: 3
+                height: parent.height
+                radius: 2
+                color: entry.danger ? root.red : theme.accent
+            }
         }
         contentItem: Item {
             opacity: entry.enabled ? 1 : 0.35

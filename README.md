@@ -20,7 +20,7 @@ The **Overview** shows a bit of everything: each processor thread, memory, the g
 
 ## Find it, then stop it
 
-Each app is one line, with its helper processes grouped under it. Select one to see what it uses, then end it, force it, suspend it or lower its priority.
+Each app is one line, with its helper processes grouped under it. Select one to see what it uses, then end it, force it, suspend it or lower its priority. In a narrow window the details slide out from the side when you click an app.
 
 ![The process list with an app's details](docs/screenshots/processes.png)
 
@@ -64,6 +64,7 @@ The last hour, six hours, day or week, with the busiest moments and the apps beh
 |---|---|
 | `/` | Filter by name, PID or command |
 | `↑` `↓` | Select |
+| `Enter` | Show or hide details, in a narrow window |
 | `Del` | End (ask to quit) |
 | `Shift+Del` | Force kill |
 | `S` | Suspend or resume |

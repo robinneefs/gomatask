@@ -28,6 +28,7 @@ ApplicationWindow {
     // The open tab: "" for the processes, or the part of the machine.
     property string view: backend.tab
     onViewChanged: {
+        drawer = false
         backend.tab = view
         search.text = view === "services" ? serviceFilter : backend.filter
     }
@@ -51,6 +52,9 @@ ApplicationWindow {
     function step(by) { openView(tabs[(tabs.indexOf(view) + by + tabs.length) % tabs.length]) }
 
     readonly property bool wide: width >= 1000
+    // In a narrow window the details slide out over the list when asked for.
+    property bool drawer: false
+    onWideChanged: drawer = false
     readonly property bool typing: search.activeFocus
     readonly property bool asking: confirm.visible || settings.visible || rowMenu.visible || question.visible
         || runner.visible || lookup.visible
@@ -137,8 +141,13 @@ ApplicationWindow {
     Shortcut {
         sequence: "Escape"
         enabled: !win.asking && !help.visible
-        onActivated: { if (win.listing || (win.view === "services" && search.text !== "")) search.text = ""; else win.view = ""; list.forceActiveFocus() }
+        onActivated: {
+            if (win.drawer) { win.drawer = false; return }
+            if (win.listing || (win.view === "services" && search.text !== "")) search.text = ""; else win.view = ""
+            list.forceActiveFocus()
+        }
     }
+    Shortcut { sequence: "Return"; enabled: !win.typing && !win.asking && win.listing && !win.wide; onActivated: win.drawer = !win.drawer }
     Shortcut { sequence: "Space"; enabled: !win.typing && !win.asking && win.pausable; onActivated: backend.paused = !backend.paused }
     Shortcut { sequence: "Down"; enabled: !win.asking && win.listing; onActivated: { backend.selectOffset(1); list.reveal() } }
     Shortcut { sequence: "Up"; enabled: !win.asking && win.listing; onActivated: { backend.selectOffset(-1); list.reveal() } }
@@ -542,10 +551,13 @@ ApplicationWindow {
                 onAsk: (title, detail, accept) => question.ask(title, detail, accept)
             }
 
-            RowLayout {
+            Item {
                 visible: win.listing
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+
+            RowLayout {
+                anchors.fill: parent
                 spacing: 0
 
                 ColumnLayout {
@@ -622,7 +634,15 @@ ApplicationWindow {
                             height: win.rowHeight
 
                             HoverHandler { id: over }
-                            TapHandler { onTapped: { backend.selectedId = row.rowId; list.forceActiveFocus() } }
+                            TapHandler {
+                                onTapped: {
+                                    // A second click on the same app puts the panel away.
+                                    const same = win.drawer && backend.selectedId === row.rowId
+                                    backend.selectedId = row.rowId
+                                    list.forceActiveFocus()
+                                    if (!win.wide) win.drawer = !same
+                                }
+                            }
                             TapHandler {
                                 acceptedButtons: Qt.RightButton
                                 onTapped: {
@@ -776,6 +796,46 @@ ApplicationWindow {
                     Layout.fillHeight: true
                     format: fmt
                     onAct: (action, pid) => win.act(action, pid)
+                }
+            }
+
+                Item {
+                    id: slide
+                    objectName: "drawer"
+                    readonly property real out: win.drawer && !win.wide ? 1 : 0
+                    property real shown: out
+                    Behavior on shown { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+                    visible: shown > 0
+                    width: Math.min(win.detailWidth + 30, parent.width - 120)
+                    height: parent.height
+                    x: win.rightToLeft ? (shown - 1) * width : parent.width - shown * width
+                    clip: false
+
+                    // A shadow onto the list it covers.
+                    Rectangle {
+                        x: win.rightToLeft ? parent.width : -width
+                        width: 24
+                        height: parent.height
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: win.rightToLeft ? 1 : 0; color: "transparent" }
+                            GradientStop { position: win.rightToLeft ? 0 : 1; color: Qt.rgba(0, 0, 0, theme.light ? 0.14 : 0.35) }
+                        }
+                    }
+                    Rectangle { x: win.rightToLeft ? parent.width - 1 : 0; width: 1; height: parent.height; z: 1; color: Qt.alpha(theme.accent, 0.5) }
+                    // Clicks on the panel stay on the panel.
+                    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: wheel => wheel.accepted = true }
+                    Loader {
+                        anchors.fill: parent
+                        active: slide.visible
+                        sourceComponent: DetailPane {
+                            format: fmt
+                            closable: true
+                            onClosed: { win.drawer = false; list.forceActiveFocus() }
+                            onAct: (action, pid) => win.act(action, pid)
+                        }
+                    }
                 }
             }
 
@@ -1008,6 +1068,7 @@ ApplicationWindow {
                     { keys: "Tab", action: qsTr("All, apps or background") },
                     { keys: "1 – 5", action: qsTr("Sort by CPU, memory, GPU, disk or name") },
                     { keys: "Ctrl 0–9", action: qsTr("Switch tabs") },
+                    { keys: "Enter", action: qsTr("Show or hide details in a narrow window") },
                     { keys: "Esc", action: qsTr("Back to processes, or clear the filter") },
                     { keys: "Ctrl R", action: qsTr("Run a command") },
                     { keys: "Ctrl L", action: qsTr("What is using a port or file?") },
