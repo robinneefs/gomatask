@@ -93,7 +93,7 @@ While the pointer is over the list, rows keep their order. Click a column headin
 
 ## What it costs
 
-On a desktop with an Intel i7-14700K and an NVIDIA card, with the window open, it used about 1–3% of one processor thread and 50–65 MB of memory of its own, besides the shared interface and graphics libraries. Parked or out of sight it drops to about 0.15%.
+On a desktop with an Intel i7-14700K and an NVIDIA card, with the window open, it used 1–4% of one processor thread (the Overview is the busiest, History the lightest) and 80–110 MB of memory of its own besides the shared interface and graphics libraries, holding steady over a few minutes. Parked or out of sight it drops to about 0.15%.
 
 ## Update
 
