@@ -234,7 +234,7 @@ ApplicationWindow {
                             anchors.centerIn: parent
                             width: Math.min(36, home.width - 8)
                             height: width
-                            source: "qrc:/gomatask.svg"
+                            source: "qrc:/gomatask-symbolic.svg"
                             // Drawn at twice the size, so it stays sharp on a scaled screen.
                             sourceSize: Qt.size(width * 2, height * 2)
                             opacity: home.current || homeHover.hovered ? 1 : 0.75

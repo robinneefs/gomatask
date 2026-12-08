@@ -30,6 +30,7 @@
         <file alias="ServicesView.qml">ServicesView.qml</file>
         <file alias="Question.qml">Question.qml</file>
         <file alias="gomatask.svg">../share/gomatask.svg</file>
+        <file alias="gomatask-symbolic.svg">../share/gomatask-symbolic.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
     </qresource>
 </RCC>

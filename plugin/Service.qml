@@ -9,7 +9,7 @@ Item {
   Builder {
     program: "gomatask"
     title: "GomaTask"
-    icon: parent.local("../share/gomatask.svg")
+    icon: parent.local("../share/gomatask-symbolic.svg")
     script: parent.local("build-plugin")
     source: parent.local("..").replace(/\/$/, "")
   }

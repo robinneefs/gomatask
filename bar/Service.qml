@@ -29,7 +29,7 @@ Item {
     program: "gomabar"
     title: "GomaBar"
     restartsShell: true
-    icon: root.local("icon.svg")
+    icon: root.local("icon-symbolic.svg")
     script: root.local("build-plugin")
     source: root.local(".").replace(/\/$/, "")
     // A newly built reader replaces the running one.

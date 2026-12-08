@@ -53,7 +53,7 @@ side_by_side("popup", [("Click for details", cards / "popup.png"), ("When an app
 side_by_side("customize", [("Readings", cards / "readings.png"), ("Look", cards / "look.png"), ("Warnings", cards / "warnings.png")])
 
 # The marketplace picture: what it is, in one look.
-icon = pathlib.Path(__file__).resolve().parents[2] / "bar/icon.svg"
+icon = pathlib.Path(__file__).resolve().parents[2] / "bar/icon-symbolic.svg"
 png = S / "icon.png"
 subprocess.run(["rsvg-convert", "-w", "384", "-o", png, icon], check=True)
 body = []

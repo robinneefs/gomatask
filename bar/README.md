@@ -1,4 +1,4 @@
-<img src="icon.svg" width="96" alt="">
+<img src="icon-symbolic.svg" width="72" alt="">
 
 # GomaBar
 

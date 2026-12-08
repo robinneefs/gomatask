@@ -90,7 +90,7 @@ int main(int argc, char *argv[]) {
     // and the launcher pick up the installed icon. The compiled-in copy covers
     // a run from build/, and needs qt6-svg's icon engine.
     app.setDesktopFileName("gomatask");
-    app.setWindowIcon(QIcon::fromTheme("gomatask", QIcon(":/gomatask.svg")));
+    app.setWindowIcon(QIcon::fromTheme("gomatask-symbolic", QIcon(":/gomatask-symbolic.svg")));
 
     QQuickStyle::setStyle("Material");
 

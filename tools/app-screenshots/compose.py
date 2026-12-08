@@ -55,7 +55,7 @@ save("themes", 1604, 1130, body)
 
 # The marketplace picture.
 icon = work / "icon.png"
-subprocess.run(["rsvg-convert", "-w", "384", "-o", icon, ROOT / "share/gomatask.svg"], check=True)
+subprocess.run(["rsvg-convert", "-w", "384", "-o", icon, ROOT / "share/gomatask-symbolic.svg"], check=True)
 mark, _ = img(icon, 70, 54, 150)
 shot, height = img(RAW / "catppuccin" / "overview.png", 70, 250, 1760)
 save("preview", 1900, 250 + height + 50,
