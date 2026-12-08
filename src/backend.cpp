@@ -519,7 +519,7 @@ QVariantMap Backend::target(int pid) const {
     if (pids.isEmpty())
         return {};
     return {{"name", name}, {"processes", pids}, {"count", pids.size()}, {"critical", dangerous},
-            {"own", row->uid == getuid()}};
+            {"own", row->uid == getuid()}, {"root", pid ? pid : row->pid}};
 }
 
 void Backend::send(const QVariantMap &target, const QString &action) {
@@ -895,12 +895,22 @@ void Backend::runAsAdministrator(const QStringList &command, const QString &name
     process->start(m_options.pkexec, command);
 }
 
-// Linux keeps a priority for each thread, so every one is set. Lowering is
-// free; raising it again is the administrator's to allow.
+// Linux keeps a priority for each thread. Lowering is free; raising is the
+// administrator's to allow. Apps put some threads of their own further down,
+// and those are left where they are: Low never raises anything, and High and
+// Normal move only what is at the app's general level or where we put it.
 void Backend::setPriority(const QVariantMap &target, const QString &level) {
     const int nice = level == "high" ? -5 : level == "low" ? 10 : level == "normal" ? 0 : -100;
     if (nice == -100)
         return;
+    auto current = [](uint thread, int fallback) {
+        errno = 0;
+        const int value = ::getpriority(PRIO_PROCESS, thread);
+        return errno == 0 ? value : fallback;
+    };
+    // Where the app as a whole stands: its first process.
+    const int general = current(target.value("root").toUInt(), 0);
+
     QStringList refused;
     for (const QVariant &entry : target.value("processes").toList()) {
         const QVariantMap process = entry.toMap();
@@ -908,7 +918,12 @@ void Backend::setPriority(const QVariantMap &target, const QString &level) {
         if (pid <= 1 || Sampler::startTime(pid) != process.value("started").toString().toULongLong())
             continue;
         for (const QString &thread : QDir("/proc/" + QString::number(pid) + "/task").entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-            if (::setpriority(PRIO_PROCESS, thread.toUInt(), nice) != 0 && (errno == EPERM || errno == EACCES))
+            const int now = current(thread.toUInt(), nice);
+            const bool usual = now == general || now == 10 || now == -5;
+            const bool move = level == "low" ? now < nice
+                : level == "high" ? now > nice && (usual || now <= 0)
+                : now != nice && usual;
+            if (move && ::setpriority(PRIO_PROCESS, thread.toUInt(), nice) != 0 && (errno == EPERM || errno == EACCES))
                 refused << thread;
         }
     }

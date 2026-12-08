@@ -340,6 +340,48 @@ private slots:
         QCOMPARE(backend.limits().value("cpu").toInt(), 100);
     }
 
+    void lowNeverAsksForAPassword() {
+        // An app with a helper it has already put further down than "low".
+        QProcess app, background;
+        app.start("sleep", {"30"});
+        background.start("nice", {"-n", "19", "sleep", "30"});
+        QVERIFY(app.waitForStarted() && background.waitForStarted());
+        const int main = app.processId(), helper = background.processId();
+        QTRY_COMPARE(::getpriority(PRIO_PROCESS, helper), 19);
+
+        QTemporaryDir dir;
+        const QString asked = dir.filePath("asked"), fake = dir.filePath("pkexec");
+        QVERIFY(write(fake, "#!/bin/sh\nprintf '%s ' \"$@\" > '" + asked.toUtf8() + "'\n"));
+        QVERIFY(QFile::setPermissions(fake, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        Backend::Options options = offline();
+        options.pkexec = fake;
+        Backend backend(options);
+        auto entry = [](int pid) {
+            return QVariantMap{{"pid", pid}, {"started", QString::number(Sampler::startTime(pid))}};
+        };
+        const QVariantMap target{{"name", "sleep"}, {"root", main}, {"processes", QVariantList{entry(main), entry(helper)}}};
+
+        backend.setPriority(target, "low");
+        QCOMPARE(::getpriority(PRIO_PROCESS, main), 10);
+        QCOMPARE(::getpriority(PRIO_PROCESS, helper), 19);
+        QTest::qWait(300);
+        QVERIFY(!QFile::exists(asked));
+
+        // Back to normal asks, and only about what we lowered.
+        backend.setPriority(target, "normal");
+        if (::getpriority(PRIO_PROCESS, main) != 0) {
+            QTRY_VERIFY(QFileInfo(asked).size() > 0);
+            QFile file(asked);
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            QCOMPARE(file.readAll().trimmed(), QByteArray("/usr/bin/renice -n 0 -p ") + QByteArray::number(main));
+        }
+        QCOMPARE(::getpriority(PRIO_PROCESS, helper), 19);
+        for (QProcess *process : {&app, &background}) {
+            process->kill();
+            process->waitForFinished();
+        }
+    }
+
     void findsWhoHoldsAPortOrAFile() {
         QCOMPARE(finder::parse(":3000").port, 3000);
         QCOMPARE(finder::parse("70000").port, 0);
@@ -375,7 +417,7 @@ private slots:
         QVERIFY(child.waitForStarted());
         const int pid = child.processId();
         Backend backend(offline());
-        const QVariantMap target{{"name", "sleep"}, {"processes", QVariantList{QVariantMap{
+        const QVariantMap target{{"name", "sleep"}, {"root", pid}, {"processes", QVariantList{QVariantMap{
             {"pid", pid}, {"started", QString::number(Sampler::startTime(pid))}}}}};
         backend.setPriority(target, "low");
         QCOMPARE(::getpriority(PRIO_PROCESS, pid), 10);
