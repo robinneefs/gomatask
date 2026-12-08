@@ -79,6 +79,10 @@ omarchy plugin remove ggenie.gomabar
 
 Your settings stay in `~/.config/gomatask`, and any history in `~/.local/state/gomatask`.
 
+## Known limits
+
+Tried on one desktop with an NVIDIA card. Other graphics cards, laptop batteries and a machine without the build tools have not been tried; see [GomaTask](https://github.com/robinneefs/gomatask#known-limits).
+
 ---
 
 This repository is generated from GomaTask's. Please report problems and send changes there.

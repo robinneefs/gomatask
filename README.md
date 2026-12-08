@@ -95,6 +95,10 @@ While the pointer is over the list, rows keep their order. Click a column headin
 
 On a desktop with an Intel i7-14700K and an NVIDIA card, with the window open, it used 1–4% of one processor thread (the Overview is the busiest, History the lightest) and 80–110 MB of memory of its own besides the shared interface and graphics libraries, holding steady over a few minutes. Parked or out of sight it drops to about 0.15%.
 
+## Known limits
+
+It has been used on one desktop so far: an Intel processor, an NVIDIA card and Omarchy 4.6. AMD and Intel graphics, laptop batteries, and a machine without the build tools have not been tried. If something is wrong on yours, please open an issue.
+
 ## Update
 
 ```bash
