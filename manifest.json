@@ -2,10 +2,14 @@
   "schemaVersion": 1,
   "id": "ggenie.gomatask",
   "name": "GomaTask",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "author": "ggenie",
   "license": "MIT",
   "description": "A task manager made for Omarchy: find what is slowing your computer down and stop it. Enabling the plugin builds the app and adds it to the launcher.",
-  "kinds": ["service"],
-  "entryPoints": { "service": "plugin/Service.qml" }
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "plugin/Service.qml"
+  }
 }
