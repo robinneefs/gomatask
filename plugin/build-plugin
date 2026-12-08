@@ -64,6 +64,8 @@ mkdir -p "$build" "$state"
   cmake -S "$source" -B "$build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF &&
   cmake --build "$build" --target "$name" -j"$(nproc)" &&
   cmake --install "$build" --prefix "$prefix"
+  # Menus read the theme's cache; a newly installed icon is in it only after this.
+  command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -t -f "$prefix/share/icons/hicolor" || true
 } >"$build.log" 2>&1 || { tail -n 30 "$build.log" >&2; echo "The build failed; see $build.log" >&2; exit 1; }
 cp "$build/install_manifest.txt" "$state/files"
 version >"$state/version"
