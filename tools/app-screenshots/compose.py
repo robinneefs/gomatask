@@ -60,5 +60,5 @@ mark, _ = img(icon, 70, 54, 150)
 shot, height = img(RAW / "catppuccin" / "overview.png", 70, 250, 1760)
 save("preview", 1900, 250 + height + 50,
      [mark, text(250, 128, "GomaTask", 72, TEXT, 700),
-      text(252, 178, "A task manager for Omarchy that finds what is slowing your computer down", 28),
+      text(252, 178, "A task manager made for Omarchy", 28),
       f'<rect x="68" y="248" width="1764" height="{height + 4}" fill="none" stroke="#313244" stroke-width="2"/>', shot])

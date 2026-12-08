@@ -12,5 +12,5 @@
 - [x] Install and remove GomaTask through `omarchy plugin add` (2026-12-08: built in 10 s, removal clean). Not tried: a machine missing the build tools.
 - [ ] Try AMD or Intel graphics and a laptop battery on real hardware.
 - [x] GomaBar: `preview.png`, screenshots and README (redraw with `tools/bar-screenshots/make.sh`).
-- [ ] GomaTask: screenshots, `preview.png` and README.
+- [x] GomaTask: `preview.png`, screenshots and README (redraw with `tools/app-screenshots/make.sh`).
 - [ ] Make `gomatask` and `gomabar` public, then submit both to the marketplace.
