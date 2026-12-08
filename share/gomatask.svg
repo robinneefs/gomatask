@@ -1,18 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-<defs>
-<linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
-<stop offset="0" stop-color="#312c48"/><stop offset="1" stop-color="#16141f"/></linearGradient>
-<linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="#c9a6ff"/><stop offset="0.5" stop-color="#9d6cf0" stop-opacity="0.15"/>
-<stop offset="1" stop-color="#7d48e0"/></linearGradient>
-<radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
-<stop offset="0" stop-color="#9d6cf0" stop-opacity="0.45"/><stop offset="1" stop-color="#9d6cf0" stop-opacity="0"/></radialGradient>
-<linearGradient id="line" gradientUnits="userSpaceOnUse" x1="0" y1="34" x2="100" y2="102">
-<stop offset="0" stop-color="#dec8ff"/><stop offset="1" stop-color="#9564ec"/></linearGradient>
-</defs>
-<rect x="4" y="4" width="120" height="120" rx="28" fill="url(#tile)"/>
-<rect x="6" y="6" width="116" height="116" rx="26" fill="none" stroke="url(#ring)" stroke-width="4"/>
-<circle cx="64" cy="64" r="52" fill="url(#halo)"/>
-<path transform="translate(64 70) scale(0.8) translate(-64 -65)" d="M22 66H42L54 34L74 96L86 66H106" fill="none" stroke="#000000" stroke-opacity="0.12" stroke-width="18.75" stroke-linecap="round" stroke-linejoin="round"/><path transform="translate(64 69) scale(0.8) translate(-64 -65)" d="M22 66H42L54 34L74 96L86 66H106" fill="none" stroke="#000000" stroke-opacity="0.22" stroke-width="13.75" stroke-linecap="round" stroke-linejoin="round"/><path transform="translate(64 68) scale(0.8) translate(-64 -65)" d="M22 66H42L54 34L74 96L86 66H106" fill="none" stroke="#000000" stroke-opacity="0.3" stroke-width="11.25" stroke-linecap="round" stroke-linejoin="round"/>
-<path transform="translate(64 64) scale(0.8) translate(-64 -65)" d="M22 66H42L54 34L74 96L86 66H106" fill="none" stroke="url(#line)" stroke-opacity="1" stroke-width="11.25" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 16 16">
+<path d="M1.5 8.5H4.5L6.5 3.5L9.5 13.5L11.5 8.5H14.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "ggenie.gomabar",
   "name": "GomaBar",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "author": "ggenie",
   "license": "MIT",
   "description": "Fully customizable system readings in the bar: pick the readings, graphs, icons and style. The busiest apps are a click away, and it works with any task manager.",

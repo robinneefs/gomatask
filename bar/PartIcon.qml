@@ -40,6 +40,8 @@ Item {
     height: 24
     visible: icon.card
     anchors.centerIn: parent
+    // The connector below the board makes it look low beside the other icons.
+    anchors.verticalCenterOffset: -1
     scale: icon.size / 24
     preferredRendererType: Shape.CurveRenderer
     LayoutMirroring.enabled: false

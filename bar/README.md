@@ -1,4 +1,7 @@
-<img src="icon-symbolic.svg" width="72" alt="">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="icon-on-light.svg">
+  <img src="icon-symbolic.svg" width="72" alt="">
+</picture>
 
 # GomaBar
 
