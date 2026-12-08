@@ -623,6 +623,19 @@ Column {
           current: root.widget.density
           onPicked: key => root.widget.store("spacing", key)
         }
+        Pick {
+          text: root.strings.t("brightness")
+          choices: ["dim", "normal", "bright"]
+          current: root.widget.brightness
+          onPicked: key => root.widget.store("brightness", key)
+        }
+        Words {
+          width: parent.width
+          wrapMode: Text.Wrap
+          font.pixelSize: root.small
+          opacity: 0.55
+          text: root.strings.t("brightness.about")
+        }
       }
     }
 

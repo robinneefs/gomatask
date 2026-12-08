@@ -103,6 +103,11 @@ BarWidget {
   readonly property int hotAt: 80
   readonly property string divider: choice("divider", ["none", "line", "dot"], "none")
   readonly property string density: choice("spacing", ["tight", "normal", "roomy"], "normal")
+  readonly property string brightness: choice("brightness", ["dim", "normal", "bright"], "normal")
+  // Without colour, how strongly the names, icons and little graphs show
+  // beside the numbers, which stay as they are.
+  readonly property real monoInk: brightness === "dim" ? 0.4 : brightness === "bright" ? 0.9 : 0.55
+  readonly property real monoGraph: brightness === "dim" ? 0.45 : brightness === "bright" ? 0.9 : 0.6
   function choice(name, allowed, fallback) {
     const value = option(name, fallback)
     return allowed.indexOf(value) >= 0 ? value : fallback
@@ -330,7 +335,7 @@ BarWidget {
           readonly property string first: part.modelData.items[0].id
           readonly property color ink: part.alarmed ? root.urgent : root.colored ? root.tint(first) : root.plain
           visible: !root.vertical || root.icons
-          opacity: part.alarmed || root.colored ? 1 : 0.55
+          opacity: part.alarmed || root.colored ? 1 : root.monoInk
           implicitWidth: root.icons ? symbol.implicitWidth : word.implicitWidth
           implicitHeight: root.icons ? symbol.implicitHeight : word.implicitHeight
 
@@ -375,7 +380,7 @@ BarWidget {
               height: Style.space(16)
               slots: 20
               strokeWidth: 1.2
-              color: reading.alarmed ? root.urgent : root.colored ? root.tint(reading.modelData.id) : Qt.alpha(root.plain, 0.6)
+              color: reading.alarmed ? root.urgent : root.colored ? root.tint(reading.modelData.id) : Qt.alpha(root.plain, root.monoGraph)
             }
             Text {
               id: figure

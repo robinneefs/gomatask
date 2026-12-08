@@ -63,6 +63,17 @@
         "defaultValue": "normal"
       },
       {
+        "key": "brightness",
+        "type": "enum",
+        "label": "Brightness without colour",
+        "options": [
+          "dim",
+          "normal",
+          "bright"
+        ],
+        "defaultValue": "normal"
+      },
+      {
         "key": "taskManager",
         "type": "string",
         "label": "Task manager command (empty: GomaTask if installed, else btop)",

@@ -17,6 +17,7 @@ Everything is chosen from the widget itself: left click, then **Customize**.
 | **Order** | Which part comes first |
 | **Labels** | Words or icons |
 | **Style** | Coloured or monochrome; no dividers, lines or dots; tight, normal or roomy |
+| **Brightness** | Without colour, how strongly names, icons and graphs show: dim, normal or bright |
 | **Heat** | Temperatures that appear only when they run high |
 | **Warnings** | On or off, the limits, quiet during games, and ignored apps |
 
