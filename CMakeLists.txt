@@ -28,6 +28,10 @@ target_link_libraries(gomatask PRIVATE gomatask_core)
 add_executable(gomabar reader/main.cpp)
 target_link_libraries(gomabar PRIVATE gomatask_core)
 
+# Draws the listing pictures; see tools/app-screenshots/make.sh.
+add_executable(gomatask_shots EXCLUDE_FROM_ALL tools/app-screenshots/shots.cpp src/resources.qrc)
+target_link_libraries(gomatask_shots PRIVATE gomatask_core)
+
 include(CTest)
 if(BUILD_TESTING)
   find_package(Qt6 REQUIRED COMPONENTS Test)

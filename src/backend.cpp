@@ -306,6 +306,13 @@ void Backend::apply(const Snapshot &snapshot) {
     m_stats.insert("windows", windows);
     m_stats.insert("busiest", busiest ? busiest->name : QString());
     readHardware();
+    if (m_snapshot.hardware.contains("volumes")) {
+        for (const QVariant &entry : m_hardware.value("volumes").toList()) {
+            const QVariantMap volume = entry.toMap();
+            if (volume.value("path") == "/" && volume.value("total").toDouble() > 0)
+                m_stats.insert("diskFull", 100 * volume.value("used").toDouble() / volume.value("total").toDouble());
+        }
+    }
 
     keepTotals(t);
     ++m_readings;
@@ -721,7 +728,9 @@ void Backend::readHardware() {
     m_hardware = m_snapshot.hardware;
     keepHardware(m_hardware);
     m_hardware.insert("history", m_hardwareHistory);
-    m_hardware.insert("volumes", Hardware::volumes());
+    // A reading may bring its own, as the screenshot tool's stand-in machine does.
+    if (!m_hardware.contains("volumes"))
+        m_hardware.insert("volumes", Hardware::volumes());
 
     auto top = [this](auto Row::*field) {
         QVector<Row> rows = m_all;

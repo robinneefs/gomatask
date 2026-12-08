@@ -43,13 +43,20 @@ Rectangle {
     TapHandler { onTapped: tile.clicked() }
 
     Graph {
-        visible: tile.graph && !tile.narrow
+        // Compact, it sits beside the name and number, or beside the line below
+        // them when those leave no room, and never takes more than a third.
+        readonly property real beside: parent.width - head.implicitWidth - tile.edge * 2 - 4
+        readonly property bool under: tile.compact && beside < 28
+        readonly property real room: under ? parent.width - line.implicitWidth - tile.edge * 2 - 4 : beside
+
+        visible: tile.graph && !tile.narrow && width >= 20
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.rightMargin: tile.compact ? tile.edge - 4 : tile.edge - 5
         anchors.bottomMargin: tile.edge
-        width: tile.compact ? parent.width * 0.33 : parent.width - tile.edge * 2 + 5
-        height: tile.compact ? parent.height - tile.edge * 2 : parent.height - 82 - tile.edge
+        width: tile.compact ? Math.min(parent.width * 0.33, room) : parent.width - tile.edge * 2 + 5
+        height: !tile.compact ? parent.height - 82 - tile.edge
+              : under ? parent.height / 2 - tile.edge + 2 : parent.height - tile.edge * 2
         values: tile.values
         maximum: tile.maximum
         color: tile.tint
@@ -76,6 +83,7 @@ Rectangle {
         spacing: 0
 
         RowLayout {
+            id: head
             spacing: tile.compact ? 5 : 7
             Rectangle { implicitWidth: tile.compact ? 6 : 7; implicitHeight: implicitWidth; radius: 4; color: tile.tint }
             Label {
@@ -100,6 +108,7 @@ Rectangle {
             Item { Layout.fillWidth: true }
         }
         Label {
+            id: line
             Layout.fillWidth: true
             Layout.topMargin: tile.compact ? 3 : 0
             visible: !tile.narrow
