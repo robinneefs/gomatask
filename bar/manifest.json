@@ -5,7 +5,7 @@
   "version": "0.6.0",
   "author": "ggenie",
   "license": "MIT",
-  "description": "CPU, GPU, memory and more in the bar, with the busiest apps a click away. Works with any task manager.",
+  "description": "Fully customizable system readings in the bar: pick the readings, graphs, icons and style. The busiest apps are a click away, and it works with any task manager.",
   "kinds": [
     "service",
     "bar-widget"

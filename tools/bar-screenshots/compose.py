@@ -58,8 +58,17 @@ png = S / "icon.png"
 subprocess.run(["rsvg-convert", "-w", "384", "-o", png, icon], check=True)
 body = []
 tag, w, h = img(png, 70, 80, 0.4)
-body += [tag, text(250, 150, "GomaBar", 72, TEXT, 700), text(252, 198, "System readings for the Omarchy bar", 28)]
-y = 290
+body += [tag, text(250, 150, "GomaBar", 72, TEXT, 700), text(252, 198, "System readings for your bar, made your way", 28)]
+# What can be changed, as tags.
+x, y = 70, 258
+for n, words in enumerate(("11 readings", "mini graphs", "icons or words", "colour or mono", "your order", "your limits")):
+    width = len(words) * 12 + 32
+    if n == 3:
+        x, y = 70, y + 52
+    body.append(f'<rect x="{x}" y="{y}" width="{width}" height="40" rx="20" fill="#9d6cf0" fill-opacity=".16" stroke="#9d6cf0" stroke-opacity=".6"/>')
+    body.append(text(x + width / 2, y + 27, words, 20, "#cdd6f4", 400, "middle"))
+    x += width + 12
+y += 70
 for n in ("graphs", "icons", "traffic", "graphics", "numbers", "mono", "laptop", "hot", "warning"):
     tag, w, h = img(bars / f"{n}.png", 70, y)
     body.append(tag)

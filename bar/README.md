@@ -2,9 +2,25 @@
 
 # GomaBar
 
-CPU, graphics, memory, network, disk and battery readings in the [Omarchy](https://omarchy.org) bar, with the busiest apps one click away and a warning when something runs away. Show as much or as little as you like. It follows your theme.
+**System readings for the [Omarchy](https://omarchy.org) bar that you can make completely your own.** One number or everything at once, with graphs or without, words or icons, in colour or plain. It follows your theme.
 
 ![GomaBar in several styles, with its popup](preview.png)
+
+## Make it yours
+
+Everything is chosen from the widget itself: left click, then **Customize**.
+
+| Choose | From |
+| --- | --- |
+| **Readings** | CPU usage and temperature; graphics usage, temperature, video memory and power; memory as a percentage or gigabytes; network; disk; battery |
+| **Graphs** | A small one beside any reading, or none |
+| **Order** | Which part comes first |
+| **Labels** | Words or icons |
+| **Style** | Coloured or monochrome; no dividers, lines or dots; tight, normal or roomy |
+| **Heat** | Temperatures that appear only when they run high |
+| **Warnings** | On or off, the limits, quiet during games, and ignored apps |
+
+![Eleven ways to set up the widget](screenshots/configurations.png)
 
 ## Install
 
@@ -14,12 +30,6 @@ omarchy plugin add https://github.com/robinneefs/gomabar --enable
 
 Enabling it builds a small program that takes the readings, in about a minute. It is installed to `~/.local/bin/gomabar` without a password. It needs `gcc`, `make`, `cmake` and Qt 6 (`qt6-base`, `qt6-declarative`, `qt6-svg`); if any are missing, a notification offers to add them.
 
-## Make it yours
-
-Pick any readings, add a small graph to any of them, choose words or icons, colour or none, dividers and spacing.
-
-![Eleven ways to set up the widget](screenshots/configurations.png)
-
 ## Click for details
 
 Left click shows graphs and the five busiest apps. When an app stays over a limit, the bar names it, and you can jump to it or ignore it.
@@ -28,7 +38,7 @@ Left click shows graphs and the five busiest apps. When an app stays over a limi
 
 ## Customize
 
-Left click, then **Customize**: the readings, how they look, and when to warn.
+The three tabs: what to show, how it looks, and when to warn.
 
 ![The Readings, Look and Warnings tabs](screenshots/customize.png)
 
