@@ -21,7 +21,11 @@ Item {
 
   signal built()
 
-  function check() { if (!probe.running && !build.running) probe.running = true }
+  property bool missed: false // an update came in while a build was running
+  function check() {
+    if (build.running) { missed = true; return }
+    if (!probe.running) probe.running = true
+  }
   function notify(summary, body) {
     const sender = notifier.createObject(root, { command: ["notify-send", "--app-name=" + title, "--icon=" + icon, summary, body] })
     sender.running = true
@@ -37,6 +41,7 @@ Item {
     onFileChanged: { root.updated = true; settle.restart() }
   }
   Timer { id: settle; interval: 1500; onTriggered: root.check() }
+  Timer { id: again; interval: 5000; onTriggered: root.check() }
 
   Process {
     id: probe
@@ -58,6 +63,7 @@ Item {
     stderr: StdioCollector { id: errors; waitForEnd: true }
     onRunningChanged: if (running) root.notify(root.title, "Building. This takes about a minute.")
     onExited: code => {
+      if (root.missed) { root.missed = false; again.restart() }
       if (code === 0) {
         root.ready = true
         root.built()
@@ -65,7 +71,11 @@ Item {
         else root.notify(root.title, "Ready.")
       }
       else if (code === 3) tools.running = true
-      else if (code !== 4) root.notify(root.title + " could not be built", errors.text.trim().split("\n").slice(-3).join("\n"))
+      // Another build is running, started by an update a moment earlier. Its result
+      // may be for the version before this one, so look again once it is done;
+      // without this the program stayed switched off after a quick second update.
+      else if (code === 4) again.restart()
+      else root.notify(root.title + " could not be built", errors.text.trim().split("\n").slice(-3).join("\n"))
     }
   }
 
