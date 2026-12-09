@@ -269,7 +269,10 @@ BarWidget {
     watching = popupOpen
     service.viewers += popupOpen ? 1 : -1
   }
-  Component.onDestruction: if (watching && service) service.viewers -= 1
+  Component.onDestruction: {
+    if (watching && service) service.viewers -= 1
+    if (registeredBar && registeredBar.unregisterClickTarget) registeredBar.unregisterClickTarget(root)
+  }
 
   Commons.Translations { id: catalog; directory: Qt.resolvedUrl("i18n") }
 
@@ -421,7 +424,6 @@ BarWidget {
   }
   onBarChanged: syncClickRegistration()
   Component.onCompleted: syncClickRegistration()
-  Component.onDestruction: if (registeredBar && registeredBar.unregisterClickTarget) registeredBar.unregisterClickTarget(root)
 
   MouseArea {
     anchors.fill: parent
