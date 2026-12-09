@@ -73,7 +73,6 @@ Tile it however you like. Side-by-side cards go below each other as the window n
 | `Shift+Del` | Force kill |
 | `S` | Suspend or resume |
 | Right click, `Menu` or `Shift+F10` | Actions for an app |
-| `Space` | Pause updates |
 | `Tab` | All, apps or background |
 | `1` – `5` | Sort by CPU, memory, GPU, disk or name |
 | `Ctrl+0` – `Ctrl+9`, `Ctrl+PgUp`/`PgDn` | Switch tabs (`0` is the Overview) |

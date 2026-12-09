@@ -1066,8 +1066,9 @@ private slots:
         const QString first = backend.selectedId();
         QTest::keyClick(window, Qt::Key_Down);
         QVERIFY(backend.selectedId() != first);
+        // Pausing has a button and no key.
         QTest::keyClick(window, Qt::Key_Space);
-        QVERIFY(backend.paused());
+        QVERIFY(!backend.paused());
 
         // Ending asks first, and Escape changes nothing.
         auto *confirm = window->findChild<QObject *>("confirm");
@@ -1089,7 +1090,7 @@ private slots:
         QTRY_VERIFY(settings->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_Space);
         QVERIFY(!backend.compact());
-        QVERIFY(backend.paused());
+        QVERIFY(!backend.paused());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!settings->property("visible").toBool());
 

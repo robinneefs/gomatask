@@ -159,7 +159,6 @@ ApplicationWindow {
         }
     }
     Shortcut { sequence: "Return"; enabled: !win.typing && !win.asking && win.listing && !win.wide; onActivated: win.drawer = !win.drawer }
-    Shortcut { sequence: "Space"; enabled: !win.typing && !win.asking && win.pausable; onActivated: backend.paused = !backend.paused }
     Shortcut { sequence: "Down"; enabled: !win.asking && win.listing; onActivated: { backend.selectOffset(1); list.reveal() } }
     Shortcut { sequence: "Up"; enabled: !win.asking && win.listing; onActivated: { backend.selectOffset(-1); list.reveal() } }
     Shortcut { sequence: "S"; enabled: !win.typing && !win.asking && win.listing; onActivated: win.act(backend.selected.suspended ? "resume" : "suspend", 0) }
@@ -504,12 +503,12 @@ ApplicationWindow {
                         visible: win.pausable
                         // Narrow, only its symbol.
                         readonly property bool symbol: win.width < 600
-                        implicitWidth: symbol ? win.controlHeight : win.compact ? 124 : 144
+                        // The same width paused or not, so its neighbours stay put.
+                        implicitWidth: symbol ? win.controlHeight : win.compact ? 92 : 112
                         implicitHeight: win.controlHeight
                         text: symbol ? (backend.paused ? "\uf04b" : "\uf04c") : backend.paused ? "\uf04b  " + qsTr("Paused") : "\uf04c  " + qsTr("Pause")
-                        keys: symbol ? "" : "Space"
-                        centered: symbol
-                        tip: symbol ? qsTr("Pause") + "  Space" : ""
+                        centered: true
+                        tip: symbol ? qsTr("Pause") : ""
                         checked: backend.paused
                         onClicked: backend.paused = !backend.paused
                     }
@@ -1148,7 +1147,6 @@ ApplicationWindow {
                     { keys: "⇧ Del", action: qsTr("Force kill") },
                     { keys: "S", action: qsTr("Suspend or resume") },
                     { keys: "Menu", action: qsTr("Actions for the selected app (or right click)") },
-                    { keys: "Space", action: qsTr("Pause updates") },
                     { keys: "Tab", action: qsTr("All, apps or background") },
                     { keys: "1 – 5", action: qsTr("Sort by CPU, memory, GPU, disk or name") },
                     { keys: "Ctrl 0–9", action: qsTr("Switch tabs") },
