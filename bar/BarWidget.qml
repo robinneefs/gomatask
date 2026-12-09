@@ -409,11 +409,25 @@ BarWidget {
     }
   }
 
+  // While another bar popup is open, the bar hands a click on the bar to the
+  // widgets registered as click targets and treats any other click as one that
+  // dismisses. Without this, the first click on GomaBar only closed the other popup.
+  property var registeredBar: null
+  function triggerPress(button) { if (button === Qt.RightButton) root.openApp(); else root.toggle() }
+  function syncClickRegistration() {
+    if (registeredBar && registeredBar.unregisterClickTarget) registeredBar.unregisterClickTarget(root)
+    registeredBar = root.bar
+    if (registeredBar && registeredBar.registerClickTarget) registeredBar.registerClickTarget(root)
+  }
+  onBarChanged: syncClickRegistration()
+  Component.onCompleted: syncClickRegistration()
+  Component.onDestruction: if (registeredBar && registeredBar.unregisterClickTarget) registeredBar.unregisterClickTarget(root)
+
   MouseArea {
     anchors.fill: parent
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     cursorShape: Qt.PointingHandCursor
-    onClicked: mouse => { if (mouse.button === Qt.RightButton) root.openApp(); else root.toggle() }
+    onClicked: mouse => root.triggerPress(mouse.button)
   }
 
   // The warning leads, and goes straight to the app it names.
