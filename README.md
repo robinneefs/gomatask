@@ -100,6 +100,8 @@ While the pointer is over the list, rows keep their order. Click a column headin
 
 On a desktop with an Intel i7-14700K and an NVIDIA card, with the window open, it used 1–4% of one processor thread (the Overview is the busiest, History the lightest) and 80–110 MB of memory of its own besides the shared interface and graphics libraries, holding steady over a few minutes. Parked or out of sight it drops to about 0.15%.
 
+Left open and in use for hours, its own memory creeps up slowly: from about 86 to 118 MB over nearly five hours in one test, almost all of it in the interface's own working memory, and almost none of it while the window sat unused. The history it keeps is capped, so this is not that growing. Close and reopen it to start over; if you can pin down what causes it, please open an issue.
+
 ## Known limits
 
 It has been used on one desktop so far: an Intel processor, an NVIDIA card and Omarchy 4.6. AMD and Intel graphics, laptop batteries, and a machine without the build tools have not been tried. If something is wrong on yours, please open an issue.
