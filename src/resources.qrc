@@ -28,6 +28,7 @@
         <file alias="HistoryView.qml">HistoryView.qml</file>
         <file alias="StartupView.qml">StartupView.qml</file>
         <file alias="ServicesView.qml">ServicesView.qml</file>
+        <file alias="SpecsView.qml">SpecsView.qml</file>
         <file alias="Question.qml">Question.qml</file>
         <file alias="gomatask.svg">../share/gomatask.svg</file>
         <file alias="gomatask-symbolic.svg">../share/gomatask-symbolic.svg</file>

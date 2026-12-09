@@ -19,6 +19,7 @@
 #include <unistd.h>
 
 #include "layout_check.h"
+#include "specs.h"
 #include "backend.h"
 #include "grouping.h"
 #include "theme.h"
@@ -64,6 +65,78 @@ QString fakeHyprctl(const QString &directory) {
                        + "/response.json'\n");
     QFile::setPermissions(command, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     return command;
+}
+
+// A computer made of files and tools that answer as the real ones do: a Ryzen
+// with an NVIDIA card, two drives, a wired link, and two memory slots in the
+// firmware's own format.
+specs::Sources invented(const QString &root) {
+    auto tool = [&](const QString &name, const QByteArray &output) {
+        const QString path = root + "/bin-" + name;
+        write(path, "#!/bin/sh\ncat <<'EOF'\n" + output + "\nEOF\n");
+        QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        return path;
+    };
+    auto put = [&](const QString &path, const QByteArray &text) {
+        QDir().mkpath(QFileInfo(root + "/" + path).absolutePath());
+        write(root + "/" + path, text);
+    };
+    specs::Sources s;
+    s.proc = root + "/proc";
+    s.sys = root + "/sys";
+    s.etc = root + "/etc";
+    s.smbios = root + "/smbios";
+    put("proc/meminfo", "MemTotal:       32768000 kB\nSwapTotal:      16777216 kB\n");
+    put("proc/sys/kernel/osrelease", "7.3.6-test\n");
+    put("proc/sys/kernel/hostname", "secret-box\n");
+    put("proc/asound/cards", " 0 [PCH            ]: HDA-Intel - HDA Intel PCH\n                      HDA Intel PCH at 0xfb000000 irq 160\n");
+    put("etc/os-release", "NAME=\"Arch\"\nPRETTY_NAME=\"Arch Linux\"\n");
+    put("sys/class/dmi/id/sys_vendor", "ASUS\n");
+    put("sys/class/dmi/id/product_name", "System Product Name\n");
+    put("sys/class/dmi/id/board_vendor", "ASUSTeK COMPUTER INC.\n");
+    put("sys/class/dmi/id/board_name", "ROG STRIX X670E-F\n");
+    put("sys/class/dmi/id/bios_version", "1.2\n");
+    put("sys/class/dmi/id/bios_date", "01/02/2025\n");
+    put("sys/class/dmi/id/board_serial", "BOARD-12345\n");
+    put("sys/class/net/enp5s0/address", "aa:bb:cc:dd:ee:ff\n");
+    put("sys/class/net/enp5s0/speed", "2500\n");
+    put("sys/class/net/enp5s0/operstate", "up\n");
+    QDir().mkpath(root + "/sys/class/net/enp5s0/device");
+    QDir().mkpath(root + "/sys/class/net/lo");
+    put("sys/devices/system/cpu/cpu0/cpufreq/scaling_governor", "powersave\n");
+    s.lscpu = tool("lscpu", "Architecture:  x86_64\nModel name:  AMD Ryzen 7 7800X3D 8-Core Processor\nVendor ID:  AuthenticAMD\n"
+                            "CPU(s):  16\nThread(s) per core:  2\nCore(s) per socket:  8\nSocket(s):  1\nCPU max MHz:  5050.0000\n"
+                            "L2 cache:  8 MiB (8 instances)\nFlags:  fpu vme avx2 avx512f");
+    s.lspci = tool("lspci", "Slot:\t01:00.0\nClass:\tVGA compatible controller\nVendor:\tNVIDIA Corporation\nDevice:\tAD104 [GeForce RTX 4070]\n"
+                            "Driver:\tnvidia\n\nSlot:\t00:00.0\nClass:\tHost bridge\nVendor:\tAMD\nDevice:\tRoot Complex\n\n"
+                            "Slot:\t05:00.0\nClass:\tEthernet controller\nVendor:\tIntel\nDevice:\tI225-V\nDriver:\tigc");
+    s.lsusb = tool("lsusb", "Bus 001 Device 002: ID 046d:c52b Logitech, Inc. Unifying Receiver\n"
+                            "Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub");
+    s.lsblk = tool("lsblk", R"({"blockdevices":[
+        {"name":"nvme0n1","model":"Samsung SSD 980 1TB","size":1000204886016,"rota":false,"tran":"nvme","serial":"S1","rev":"1B4QFXO7","type":"disk"},
+        {"name":"sda","model":"WDC WD40EZRZ","size":4000787030016,"rota":true,"tran":"sata","serial":"WD-9","rev":"80.0","type":"disk"},
+        {"name":"zram0","model":null,"size":8589934592,"rota":false,"tran":null,"serial":null,"rev":null,"type":"disk"}]})");
+    s.nvidiaSmi = tool("nvidia-smi", "NVIDIA GeForce RTX 4070, 580.1, 12282, 95.04.2F.00.AB, 4, 16, 285.00");
+    s.hyprctl = tool("hyprctl", R"([{"name":"DP-1","make":"Dell","model":"U2723QE","serial":"SN9","width":3840,"height":2160,"refreshRate":59.99,"scale":1.5}])");
+    // The firmware's entries, and a stand-in for pkexec that just runs the command.
+    QDir().mkpath(root + "/smbios/17-0");
+    QDir().mkpath(root + "/smbios/17-1");
+    auto entry = [](int megabytes, const QByteArray &strings) {
+        QByteArray bytes(0x28, '\0');
+        bytes[0] = 17; bytes[1] = 0x28;
+        bytes[12] = char(megabytes & 255); bytes[13] = char(megabytes >> 8);
+        bytes[14] = 9; bytes[16] = 1; bytes[17] = 2; bytes[18] = 0x22;
+        bytes[21] = char(6000 & 255); bytes[22] = char(6000 >> 8);
+        bytes[23] = 3; bytes[24] = 4; bytes[26] = 5;
+        bytes[32] = char(5600 & 255); bytes[33] = char(5600 >> 8);
+        return bytes + strings;
+    };
+    put("smbios/17-0/raw", entry(16384, QByteArray("DIMM_A1|BANK 0|Corsair|SERIAL-AAA|CMK32GX5M2B6000C30||").replace('|', '\0')));
+    put("smbios/17-1/raw", entry(0, QByteArray("DIMM_B1|BANK 1|Not Specified|Not Specified|Not Specified||").replace('|', '\0')));
+    s.pkexec = root + "/pkexec";
+    write(s.pkexec, "#!/bin/sh\nexec \"$@\"\n");
+    QFile::setPermissions(s.pkexec, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    return s;
 }
 
 QJsonObject readCatalog(const QString &path) {
@@ -777,7 +850,7 @@ private slots:
         QCOMPARE(warnings::Limits::load(options.settings).ignored, QStringList{"beta-gt"});
     }
 
-    void remembersWhereYouWere() {
+    void remembersWhereYouWereExceptTheTab() {
         QTemporaryDir dir;
         Backend::Options options = offline();
         options.settings = dir.filePath("settings.ini");
@@ -789,7 +862,7 @@ private slots:
             backend.sortBy("memory");
         }
         Backend again(options);
-        QCOMPARE(again.tab(), QString("gpu"));
+        QCOMPARE(again.tab(), QString()); // always opens on the processes
         QCOMPARE(again.view(), QString("apps"));
         QCOMPARE(again.sortKey(), QString("memory"));
         QVERIFY(!again.descending());
@@ -1205,6 +1278,80 @@ private slots:
         QCoreApplication::removeTranslator(&translator);
     }
 
+    void readsTheHardwareInDetail() {
+        QTemporaryDir dir;
+        const specs::Sources sources = invented(dir.path());
+        const QVariantList sections = specs::read(sources);
+        QMap<QString, QVariantMap> byId;
+        for (const QVariant &section : sections)
+            byId.insert(section.toMap().value("id").toString(), section.toMap());
+        auto value = [&](const QString &id, const QString &name) {
+            for (const QVariant &row : byId.value(id).value("rows").toList())
+                if (row.toMap().value("name") == name)
+                    return row.toMap().value("value").toString();
+            return QString("(none)");
+        };
+        QCOMPARE(value("cpu", "Name"), QString("AMD Ryzen 7 7800X3D 8-Core Processor"));
+        QCOMPARE(value("cpu", "Highest clock"), QString("5050 MHz"));
+        QCOMPARE(value("cpu", "Governor"), QString("powersave"));
+        QCOMPARE(value("system", "Motherboard"), QString("ASUSTeK COMPUTER INC. ROG STRIX X670E-F"));
+        QCOMPARE(value("memory", "Usable"), QString("31.3 GB"));
+        QCOMPARE(value("graphics", "Card"), QString("NVIDIA Corporation AD104 [GeForce RTX 4070]"));
+        QCOMPARE(value("graphics", "Video memory"), QString("12.0 GB"));
+        QVERIFY(value("displays", "DP-1").contains("3840×2160 at 60 Hz"));
+        QCOMPARE(value("storage", "/dev/nvme0n1"), QString("Samsung SSD 980 1TB · 1 TB · NVMe · firmware 1B4QFXO7"));
+        QVERIFY(value("storage", "/dev/sda").contains("HDD · SATA"));
+        QCOMPARE(value("storage", "/dev/zram0"), QString("(none)")); // compressed memory is no drive
+        QCOMPARE(value("network", "enp5s0"), QString("Ethernet · 2500 Mb/s · up"));
+        QCOMPARE(value("network", "lo"), QString("(none)"));      // nor is a virtual link
+        QCOMPARE(value("audio", "Card 0"), QString("HDA-Intel - HDA Intel PCH"));
+        QCOMPARE(value("usb", "046d:c52b"), QString("Logitech, Inc. Unifying Receiver"));
+        QCOMPARE(byId.value("usb").value("rows").toList().size(), 1); // not the root hub
+        QVERIFY(byId.contains("pci") && !byId.contains("battery"));
+
+        // What is better not pasted in public is marked, and left out of the text.
+        const QString plain = specs::text(sections, false), everything = specs::text(sections, true);
+        for (const char *secret : {"BOARD-12345", "aa:bb:cc:dd:ee:ff", "SN9", "S1", "secret-box"}) {
+            QVERIFY2(!plain.contains(secret), secret);
+            QVERIFY2(everything.contains(secret), secret);
+        }
+        QVERIFY(plain.startsWith("== SYSTEM =="));
+        QVERIFY(plain.contains("Name: AMD Ryzen 7 7800X3D"));
+    }
+
+    void readsTheMemoryModulesWithAPassword() {
+        QTemporaryDir dir;
+        const specs::Sources sources = invented(dir.path());
+        const QVariantMap first = specs::parseModule(QByteArray::fromHex(QByteArray("11280000")) + QByteArray(0x24, '\0'));
+        QVERIFY(first.isEmpty() || first.contains("slot")); // short and odd entries don't crash it
+        QVERIFY(specs::parseModule("garbage").isEmpty());
+
+        Units units(noUnits());
+        Units::Options options = noUnits();
+        options.specs = sources;
+        Units withSpecs(options);
+        QSignalSpy changed(&withSpecs, &Units::specsChanged);
+        withSpecs.refreshSpecs();
+        QTRY_VERIFY(!withSpecs.specs().isEmpty());
+        QVERIFY(!withSpecs.modulesRead());
+        withSpecs.readModules();
+        QTRY_VERIFY(withSpecs.modulesRead());
+        // Lines of the memory's own card.
+        const QString text = withSpecs.specsText("memory", true);
+        QVERIFY(text.contains("Usable: "));
+        QVERIFY2(text.contains("DIMM_A1: 16 GB · DDR5 · 6000 MT/s (running at 5600) · DIMM · Corsair · CMK32GX5M2B6000C30"), qPrintable(text));
+        QVERIFY(text.contains("DIMM_B1: Empty"));
+        QVERIFY(text.contains("SERIAL-AAA"));
+        QVERIFY(!withSpecs.specsText("memory", false).contains("SERIAL-AAA"));
+
+        // Without the password nothing is claimed.
+        options.specs.pkexec = "/bin/false";
+        Units refused(options);
+        refused.readModules();
+        QTRY_VERIFY(!refused.modulesBusy());
+        QVERIFY(!refused.modulesRead());
+    }
+
     // The graphs show the last 150 readings, and must hold no more than that
     // however long the app stays open.
     void keepsNoMoreThanTheGraphsShow() {
@@ -1230,7 +1377,12 @@ private slots:
         Backend backend(offline());
         for (int i = 0; i < 3; ++i)
             backend.apply(awkward());
-        Units units(noUnits());
+        QTemporaryDir machine;
+        Units::Options unitOptions = noUnits();
+        unitOptions.specs = invented(machine.path());
+        Units units(unitOptions);
+        units.refreshSpecs();
+        QTRY_VERIFY(!units.specs().isEmpty());
         QQmlApplicationEngine engine;
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
@@ -1244,7 +1396,7 @@ private slots:
         QStringList faults;
         for (const bool compact : {true, false}) {
             backend.setCompact(compact);
-            for (const char *view : {"overview", "", "cpu", "memory", "disk", "network", "history", "startup", "services"}) {
+            for (const char *view : {"overview", "", "cpu", "memory", "disk", "network", "history", "startup", "services", "specs"}) {
                 window->setProperty("view", view);
                 backend.setTab(view);
                 backend.apply(awkward());

@@ -84,7 +84,8 @@ public:
     // A graph's chosen top, remembered by name; 0 follows the readings.
     Q_INVOKABLE double chartScale(const QString &key, double fallback) const;
     Q_INVOKABLE void setChartScale(const QString &key, double value);
-    Q_INVOKABLE void copy(const QString &text);
+    // The toast says what was copied: the text itself, or a name for a long one.
+    Q_INVOKABLE void copy(const QString &text, const QString &name = QString());
     void setHidden(bool hidden);
     bool holdOrder() const { return m_holdOrder; }
     QString error() const { return m_error; }

@@ -277,6 +277,61 @@ void Units::refreshServices() {
     });
 }
 
+void Units::refreshSpecs() {
+    m_pool.start([this] {
+        const QVariantList list = specs::read(m_options.specs);
+        QMetaObject::invokeMethod(this, [this, list] {
+            // The modules, once read, are lines of the memory's own card.
+            QVariantList all;
+            for (const QVariant &entry : list) {
+                QVariantMap section = entry.toMap();
+                if (!m_modules.isEmpty() && section.value("id") == "memory")
+                    section["rows"] = section.value("rows").toList() + m_modules.value("rows").toList();
+                all << section;
+            }
+            if (all != m_specs) {
+                m_specs = all;
+                emit specsChanged();
+            }
+        });
+    });
+}
+
+void Units::readModules() {
+    if (m_modulesBusy)
+        return;
+    m_modulesBusy = true;
+    emit modulesBusyChanged();
+    // Waits as long as the password prompt does, so it is no thread of the pool.
+    auto *process = new QProcess(this);
+    connect(process, &QProcess::finished, this, [this, process] {
+        m_modulesBusy = false;
+        if (process->exitCode() == 0)
+            m_modules = specs::modules(process->readAllStandardOutput());
+        emit modulesBusyChanged();
+        refreshSpecs();
+        process->deleteLater();
+    });
+    connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart)
+            return;
+        m_modulesBusy = false;
+        emit modulesBusyChanged();
+        process->deleteLater();
+    });
+    const QStringList command = specs::modulesCommand(m_options.specs);
+    process->start(command.first(), command.mid(1));
+}
+
+QString Units::specsText(const QString &id, bool secrets) const {
+    if (id.isEmpty())
+        return specs::text(m_specs, secrets);
+    for (const QVariant &section : m_specs)
+        if (section.toMap().value("id") == id)
+            return specs::text(section.toMap(), secrets);
+    return {};
+}
+
 void Units::setStartup(const QString &id, bool enabled) {
     setError({});
     const QString kind = id.section(':', 0, 0), name = id.section(':', 1);

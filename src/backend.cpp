@@ -68,7 +68,6 @@ Backend::Backend(const Options &options, QObject *parent)
     if (!m_options.settings.isEmpty()) {
         const QSettings saved(m_options.settings, QSettings::IniFormat);
         m_compact = saved.value("compact", m_compact).toBool();
-        m_tab = saved.value("tab").toString();
         m_view = saved.value("show", m_view).toString();
         m_sortKey = saved.value("sort", m_sortKey).toString();
         m_descending = saved.value("descending", m_descending).toBool();
@@ -814,8 +813,7 @@ void Backend::remember(const QString &key, const QVariant &value) {
 void Backend::setTab(const QString &tab) {
     if (tab == m_tab)
         return;
-    m_tab = tab;
-    remember("tab", tab);
+    m_tab = tab; // not kept: the app always opens on the processes
     emit tabChanged();
     // Starts or stops the per-app GPU figures at once.
     if (m_options.interval > 0 && !m_paused)
@@ -851,10 +849,10 @@ void Backend::setChartScale(const QString &key, double value) {
     remember("scales/" + key, value);
 }
 
-void Backend::copy(const QString &text) {
+void Backend::copy(const QString &text, const QString &name) {
     if (auto *clipboard = qobject_cast<QGuiApplication *>(QCoreApplication::instance()) ? QGuiApplication::clipboard() : nullptr)
         clipboard->setText(text);
-    emit copied(text);
+    emit copied(name.isEmpty() ? text : name);
 }
 
 void Backend::setRecording(bool recording) {

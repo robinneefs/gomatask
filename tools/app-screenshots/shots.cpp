@@ -102,6 +102,13 @@ int main(int argc, char *argv[]) {
     Backend backend(options);
     // The awkward computer of a layout check brings its own services.
     Units::Options unitOptions;
+    if (QFile::exists(work + "/specs/lscpu")) {
+        specs::Sources &s = unitOptions.specs;
+        const QString root = work + "/specs/";
+        s.proc = root + "proc"; s.sys = root + "sys"; s.etc = root + "etc"; s.smbios = root + "smbios";
+        s.lscpu = root + "lscpu"; s.lspci = root + "lspci"; s.lsusb = root + "lsusb"; s.lsblk = root + "lsblk";
+        s.nvidiaSmi = root + "nvidia-smi"; s.hyprctl = root + "hyprctl"; s.pkexec = root + "pkexec";
+    }
     if (QFile::exists(work + "/systemctl")) {
         unitOptions.systemctl = work + "/systemctl";
         unitOptions.userAutostart = work + "/autostart";
@@ -143,6 +150,10 @@ int main(int argc, char *argv[]) {
         const QString scene = argv[i];
         const bool dialog = scene == "lookup" || scene == "settings" || scene == "help" || scene == "runner";
         const bool drawer = scene == "drawer";
+        if (scene == "specs") {
+            units.readModules();
+            wait(1500);
+        }
         window->setProperty("view", scene == "processes" || dialog || drawer ? QString() : scene);
         backend.setTab(window->property("view").toString());
         for (int k = 0; k < 3; ++k) {

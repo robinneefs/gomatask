@@ -41,6 +41,7 @@ The last hour, six hours, day or week, with the busiest moments and the apps beh
 - **What is using it?** (`Ctrl+L`): type a port such as `3000`, or a file, folder or drive, to see what holds it. Your own programs show at once; the system's need your password.
 - **Priority:** Low, Normal or High. Lowering is free; raising it again asks for your password.
 - **Run a command** (`Ctrl+R`), optionally in a terminal.
+- **Hardware** (`Ctrl+H`, or the chip button): every part of the computer, like CPU-Z. System and motherboard, processor with its caches and features, memory, graphics and displays, drives, network, audio, USB and the other devices. Click any value to copy it, or copy a card or the whole sheet as text for a forum post or bug report. Serial numbers and addresses stay hidden, and out of what you copy, until you ask to show them. The memory modules (size, speed, maker) can only be read by an administrator, so a button asks for your password.
 - **Startup apps:** what starts at login and what it costs, with a switch for each.
 - **Services:** yours and the system's, with start, stop and restart.
 - **Warnings:** when an app stays over a limit (25% of the processor or 8 GB for 3 minutes, all adjustable). Without GomaBar they show only while GomaTask is open.
@@ -75,9 +76,10 @@ Tile it however you like. Side-by-side cards go below each other as the window n
 | Right click, `Menu` or `Shift+F10` | Actions for an app |
 | `Tab` | All, apps or background |
 | `1` – `5` | Sort by CPU, memory, GPU, disk or name |
-| `Ctrl+0` – `Ctrl+9`, `Ctrl+PgUp`/`PgDn` | Switch tabs (`0` is the Overview) |
+| `Ctrl+0` – `Ctrl+9`, `Ctrl+PgUp`/`PgDn` | Switch tabs (`0` is the Overview); it always opens on the processes |
 | `Esc` | Back to processes, or clear the filter |
 | `Ctrl+L` | What is using a port or file |
+| `Ctrl+H` | Hardware details |
 | `Ctrl+R` | Run a command |
 | `Ctrl+,` | Settings |
 | `?` | Show the shortcuts |

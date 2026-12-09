@@ -127,3 +127,52 @@ for day, entries in lines.items():
 (work / "hypr").mkdir(exist_ok=True)
 (work / "hypr/hyprland.lua").write_text("-- stand-in\n")
 (work / "empty").mkdir(exist_ok=True)
+
+
+# The Hardware tab reads files and tools; these answer as an invented machine would.
+root = work / "specs"
+def put(path, text):
+    f = root / path; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(text)
+def tool(name, text):
+    put(name, "#!/bin/sh\ncat <<'EOF'\n" + text + "\nEOF\n"); (root / name).chmod(0o755)
+put("proc/meminfo", "MemTotal:       32768000 kB\nSwapTotal:      16777216 kB\n")
+put("proc/sys/kernel/osrelease", "7.3.6-arch1-1\n"); put("proc/sys/kernel/hostname", "workstation\n")
+put("proc/asound/cards", " 0 [NVidia         ]: HDA-Intel - HDA NVidia\n 1 [Generic        ]: HDA-Intel - HD-Audio Generic\n")
+put("etc/os-release", 'PRETTY_NAME="Arch Linux"\n')
+for k, v in dict(sys_vendor="ASUS", product_name="System Product Name", board_vendor="ASUSTeK COMPUTER INC.", board_name="ROG STRIX X670E-F GAMING WIFI",
+                 bios_vendor="American Megatrends Inc.", bios_version="1654", bios_date="05/12/2025", board_serial="230812345678901").items():
+    put(f"sys/class/dmi/id/{k}", v + "\n")
+put("sys/firmware/efi/x", "")
+put("sys/devices/system/cpu/cpu0/cpufreq/scaling_governor", "powersave\n"); put("sys/devices/system/cpu/cpu0/cpufreq/scaling_driver", "amd-pstate-epp\n")
+for n, extra in (("enp5s0", "device/x"), ("wlan0", "device/x")):
+    put(f"sys/class/net/{n}/{extra}", ""); put(f"sys/class/net/{n}/address", "aa:bb:cc:dd:ee:0" + str(len(n)) + "\n")
+put("sys/class/net/enp5s0/speed", "2500\n"); put("sys/class/net/enp5s0/operstate", "up\n"); put("sys/class/net/wlan0/operstate", "down\n")
+put("sys/class/net/wlan0/wireless/x", "")
+tool("lscpu", "Architecture: x86_64\nModel name: AMD Ryzen 7 7800X3D 8-Core Processor\nVendor ID: AuthenticAMD\nCPU family: 25\nModel: 97\nStepping: 2\n"
+     "CPU(s): 16\nThread(s) per core: 2\nCore(s) per socket: 8\nSocket(s): 1\nCPU max MHz: 5053.0000\nCPU min MHz: 400.0000\n"
+     "L1d cache: 256 KiB (8 instances)\nL1i cache: 256 KiB (8 instances)\nL2 cache: 8 MiB (8 instances)\nL3 cache: 96 MiB (1 instance)\nVirtualization: AMD-V\n"
+     "Flags: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm avx2 bmi1 bmi2 avx512f avx512dq avx512cd avx512bw avx512vl")
+tool("lspci", "Slot:\t01:00.0\nClass:\tVGA compatible controller\nVendor:\tNVIDIA Corporation\nDevice:\tAD104 [GeForce RTX 4070]\nDriver:\tnvidia\n\n"
+     "Slot:\t10:00.0\nClass:\tVGA compatible controller\nVendor:\tAdvanced Micro Devices, Inc. [AMD/ATI]\nDevice:\tRaphael\nDriver:\tamdgpu\n\n"
+     "Slot:\t05:00.0\nClass:\tEthernet controller\nVendor:\tIntel Corporation\nDevice:\tEthernet Controller I225-V\nDriver:\tigc\n\n"
+     "Slot:\t06:00.0\nClass:\tNetwork controller\nVendor:\tMEDIATEK Corp.\nDevice:\tMT7922 802.11ax\nDriver:\tmt7921e\n\n"
+     "Slot:\t04:00.0\nClass:\tNon-Volatile memory controller\nVendor:\tSamsung Electronics Co Ltd\nDevice:\tNVMe SSD Controller 980\nDriver:\tnvme")
+tool("lsusb", "Bus 001 Device 003: ID 046d:c52b Logitech, Inc. Unifying Receiver\nBus 001 Device 004: ID 0b05:19af ASUSTek Computer, Inc. AURA LED Controller\n"
+     "Bus 003 Device 002: ID 1532:0084 Razer USA, Ltd DeathAdder V2\nBus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub")
+tool("lsblk", json.dumps(dict(blockdevices=[
+    dict(name="nvme0n1", model="Samsung SSD 980 1TB", size=1000204886016, rota=False, tran="nvme", serial="S64ANJ0R", rev="1B4QFXO7", type="disk"),
+    dict(name="nvme1n1", model="Samsung SSD 970 EVO Plus 1TB", size=1000204886016, rota=False, tran="nvme", serial="S4EWNX0M", rev="2B2QEXM7", type="disk"),
+    dict(name="sda", model="Samsung SSD 870 EVO 1TB", size=1000204886016, rota=False, tran="sata", serial="S5Y2NF0R", rev="SVT02B6Q", type="disk"),
+    dict(name="sdb", model="WDC WD40EZRZ-00GXCB0", size=4000787030016, rota=True, tran="sata", serial="WD-WCC7K", rev="80.00A80", type="disk")])))
+tool("nvidia-smi", "NVIDIA GeForce RTX 4070, 580.76.05, 12282, 95.04.31.00.4C, 4, 16, 285.00")
+tool("hyprctl", json.dumps([dict(name="DP-1", make="Dell Inc.", model="U2723QE", serial="7YQ4M23", width=3840, height=2160, refreshRate=59.997, scale=1.5),
+                            dict(name="DP-2", make="LG Electronics", model="27GL850", serial="004NTKF", width=2560, height=1440, refreshRate=143.912, scale=1.0)]))
+put("pkexec", "#!/bin/sh\nexec \"$@\"\n"); (root / "pkexec").chmod(0o755)
+entries = [("DIMM_A1", "Corsair", "CMK32GX5M2B6000C30", "00000001"), ("DIMM_A2", None, None, None), ("DIMM_B1", "Corsair", "CMK32GX5M2B6000C30", "00000002"), ("DIMM_B2", None, None, None)]
+for i, (slot, maker, part, serial) in enumerate(entries):
+    raw = bytearray(0x28); raw[0] = 17; raw[1] = 0x28
+    size = 16384 if maker else 0
+    raw[12:14] = size.to_bytes(2, "little"); raw[14] = 9; raw[16] = 1; raw[17] = 2; raw[18] = 0x22
+    raw[21:23] = (6000).to_bytes(2, "little"); raw[23] = 3; raw[24] = 4; raw[26] = 5; raw[32:34] = (6000).to_bytes(2, "little")
+    strings = "\0".join([slot, f"BANK {i}", maker or "Not Specified", serial or "Not Specified", part or "Not Specified"]) + "\0\0"
+    f = root / f"smbios/17-{i}/raw"; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(bytes(raw) + strings.encode())

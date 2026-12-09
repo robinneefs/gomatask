@@ -18,7 +18,7 @@ for density in true false; do
   python3 "$here/stress.py" "$work"
   sed -i "s/^compact=.*/compact=$density/" "$work/settings.ini"
   name=$([[ $density == true ]] && echo compact || echo roomy)
-  "$here/render.sh" "$work" catppuccin "$out/$name" overview processes cpu memory gpu disk network history startup services drawer settings lookup runner help \
+  "$here/render.sh" "$work" catppuccin "$out/$name" overview processes cpu memory gpu disk network history startup services specs drawer settings lookup runner help \
     | sed "s/^/$name /" | tee "$out/$name.txt"
   [[ ! -s $out/$name.txt ]] || failed=1
 done

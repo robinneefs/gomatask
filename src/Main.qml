@@ -34,15 +34,15 @@ ApplicationWindow {
     }
     readonly property bool listing: view === ""
     // These read on their own timers, so pausing the readings changes nothing there.
-    readonly property bool pausable: ["history", "startup", "services"].indexOf(view) < 0 || backend.paused
-    readonly property var tabs: ["overview", "", "cpu", "memory", "gpu", "disk", "network", "history", "startup", "services"]
+    readonly property bool pausable: ["history", "startup", "services", "specs"].indexOf(view) < 0 || backend.paused
+    readonly property var tabs: ["overview", "", "cpu", "memory", "gpu", "disk", "network", "history", "startup", "services", "specs"]
     readonly property bool hardwareShown: ["cpu", "memory", "gpu", "disk", "network"].indexOf(view) >= 0
     property string serviceFilter: ""
     function titleOf(name) {
         return name === "overview" ? qsTr("Overview") : name === "cpu" ? "CPU" : name === "gpu" ? "GPU" : name === "memory" ? qsTr("Memory")
             : name === "disk" ? qsTr("Disk") : name === "network" ? qsTr("Network")
             : name === "history" ? qsTr("History") : name === "startup" ? qsTr("Startup apps")
-            : name === "services" ? qsTr("Services") : ""
+            : name === "services" ? qsTr("Services") : name === "specs" ? qsTr("Hardware") : ""
     }
     function openView(name) {
         view = name
@@ -187,6 +187,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+R"; enabled: !win.asking; onActivated: runner.open() }
     Shortcut { sequence: "Ctrl+L"; enabled: !win.asking; onActivated: lookup.open() }
     Shortcut { sequence: "Ctrl+,"; enabled: !win.asking; onActivated: settings.open() }
+    Shortcut { sequence: "Ctrl+H"; enabled: !win.asking; onActivated: win.openView("specs") }
 
     component Heading: Label {
         property string key
@@ -424,9 +425,10 @@ ApplicationWindow {
 
                 Rectangle {
                     visible: win.listing || win.view === "services"
-                    Layout.row: 0
-                    Layout.column: 2
-                    Layout.columnSpan: 1
+                    // The services' filter has a line of its own where the buttons leave no room.
+                    Layout.row: win.phone && win.view === "services" ? 1 : 0
+                    Layout.column: win.phone && win.view === "services" ? 0 : 2
+                    Layout.columnSpan: win.phone && win.view === "services" ? 5 : 1
                     Layout.fillWidth: true
                     implicitHeight: win.controlHeight
                     radius: Math.min(5, theme.radius)
@@ -513,7 +515,17 @@ ApplicationWindow {
                         onClicked: backend.paused = !backend.paused
                     }
                     ActionButton {
-                        objectName: "findButton"
+                        objectName: "specsButton"
+                    implicitWidth: win.controlHeight
+                    implicitHeight: win.controlHeight
+                    text: "\uf2db"
+                    tip: qsTr("Every part of this computer") + "  Ctrl H"
+                    centered: true
+                    checked: win.view === "specs"
+                    onClicked: win.openView("specs")
+                }
+                ActionButton {
+                    objectName: "findButton"
                         implicitWidth: win.controlHeight
                         implicitHeight: win.controlHeight
                         text: "\uf1e6"
@@ -597,6 +609,13 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 format: fmt
                 onAsk: (title, detail, accept) => question.ask(title, detail, accept)
+            }
+            SpecsView {
+                objectName: "specs"
+                visible: win.view === "specs"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                format: fmt
             }
             ServicesView {
                 objectName: "services"
@@ -1154,6 +1173,7 @@ ApplicationWindow {
                     { keys: "Esc", action: qsTr("Back to processes, or clear the filter") },
                     { keys: "Ctrl R", action: qsTr("Run a command") },
                     { keys: "Ctrl L", action: qsTr("What is using a port or file?") },
+                    { keys: "Ctrl H", action: qsTr("Hardware details") },
                     { keys: "Ctrl ,", action: qsTr("Settings") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "Q", action: qsTr("Quit") }
