@@ -33,9 +33,12 @@ namespace {
 constexpr int kHistory = 150; // five minutes at one sample every two seconds
 
 void push(QVariantList &list, double value) {
+    // A fresh copy of what stays, not removeFirst(): these lists are shared with
+    // what is on screen, and Qt then keeps the room freed at the front and adds
+    // to it with every reading, so memory grew for as long as the app was open.
+    if (list.size() >= kHistory)
+        list = list.sliced(list.size() - kHistory + 1);
     list << value;
-    while (list.size() > kHistory)
-        list.removeFirst();
 }
 
 // Ending one of these takes the desktop, or its sound, with it.

@@ -1204,6 +1204,21 @@ private slots:
         QCoreApplication::removeTranslator(&translator);
     }
 
+    // The graphs show the last 150 readings, and must hold no more than that
+    // however long the app stays open.
+    void keepsNoMoreThanTheGraphsShow() {
+        Backend backend(offline());
+        for (int i = 0; i < 3000; ++i)
+            backend.apply(awkward());
+        backend.select(backend.processes()->rows().first().id);
+        for (const QVariantList &list : {backend.history().value("cpu").toList(),
+                                         backend.selected().value("history").toList(),
+                                         backend.hardware().value("history").toMap().value("thread 0").toList()}) {
+            QCOMPARE(list.size(), 150);
+            QVERIFY2(list.capacity() <= 400, qPrintable(QString("room for %1").arg(list.capacity())));
+        }
+    }
+
     // Tiled, a window can be any width. tools/app-screenshots/sweep.sh looks at
     // many more sizes, with pictures.
     void nothingOverlapsAtAnyWidth() {
